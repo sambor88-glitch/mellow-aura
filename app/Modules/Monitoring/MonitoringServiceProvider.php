@@ -10,6 +10,7 @@ use App\Modules\Monitoring\Listeners\WatchScheduler;
 use App\Modules\Monitoring\Support\Alerts;
 use App\Modules\Shared\Mail\QueuedMail;
 use App\Modules\Shared\ModuleServiceProvider;
+use GuzzleHttp\Exception\RequestException;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Exceptions\Handler;
@@ -52,6 +53,11 @@ class MonitoringServiceProvider extends ModuleServiceProvider
         $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler) {
             if ($handler instanceof Handler) {
                 $handler->reportable(function (Throwable $exception): void {
+                    // The outside check being down is not the shop being down: the log is enough (MA-358).
+                    if ($this->isHeartbeatPing($exception)) {
+                        return;
+                    }
+
                     $this->app->make(Alerts::class)->exception($exception);
                 });
             }
@@ -78,5 +84,17 @@ class MonitoringServiceProvider extends ModuleServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([CheckQueueCommand::class, VerifyBackupCommand::class]);
         }
+    }
+
+    /**
+     * A failed ping to the heartbeat service, which Laravel reports after the scheduler's sign of life.
+     */
+    private function isHeartbeatPing(Throwable $exception): bool
+    {
+        $url = (string) config('monitoring.heartbeat_url');
+
+        return $url !== ''
+            && $exception instanceof RequestException
+            && (string) $exception->getRequest()->getUri() === $url;
     }
 }
