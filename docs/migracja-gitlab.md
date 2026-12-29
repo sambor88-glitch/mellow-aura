@@ -7,7 +7,7 @@ Stan na 29.12.2026. Cel: `gitlab.com/sambor88-group/mellow-aura`. Ten dokument t
 - Konto GitHub jest zablokowane za rozliczenia („account is locked due to a billing issue”). Żaden workflow nie startuje: testy, kopia na GitLaba, przegląd kodu.
 - Na GitLabie jest już kopia: `sambor88/mellow-aura` (konto osobiste, publiczna, 160 gałęzi). Zatrzymała się 2.11 i ma o 4 commity mniej na `main`.
   Historia się nie rozjechała, na GitLabie nie ma własnych gałęzi ani MR-ów.
-- Otwarte PR-y na GitHubie: 222, 221, 220, 219, 215.
+- Otwarte PR-y na GitHubie zmieniają się na bieżąco: 29.12 wieczorem 224, 223, 222, 221, 219. Listę weź w dniu przełączenia.
 
 ## Skutki, o których trzeba wiedzieć
 
@@ -84,7 +84,7 @@ Gałąź `claude/loving-ramanujan-nofsym` → `main`. Tu CI rusza pierwszy raz n
 
 ### 7. Otwarte PR-y
 
-Gałęzie są już na GitLabie po kroku 3. Załóż MR-y z tym samym tytułem i opisem dla 222, 221, 220, 219 i 215.
+Gałęzie są już na GitLabie po kroku 3. Załóż MR-y z tym samym tytułem i opisem dla każdego PR-a otwartego w dniu przełączenia.
 Każdy musi najpierw wciągnąć `main` z nowym CI. PR 221 i 222 dotyczą tego samego zadania (MA-358) — wybierz jeden.
 
 ### 8. Komputer i integracje
