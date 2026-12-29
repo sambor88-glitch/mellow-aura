@@ -23,8 +23,15 @@ class E2eSeeder extends Seeder
     /** The shop's e-mail in the panel; tests/e2e/custom-orders.spec.js reads Kasia's mails sent to it. */
     public const CONTACT_EMAIL = 'kasia-e2e@mellow-aura.test';
 
+    /** What the customer needs to pay (MA-359); tests/e2e/manual-payment.js has the same number. */
+    public const PAYMENT_SETTINGS = ['blik_phone' => '600 100 200', 'company_name' => 'Katarzyna Testowa', 'company_bank_account' => '61 1090 1014 0000 0712 1981 2874'];
+
     public function run(): void
     {
+        foreach (self::PAYMENT_SETTINGS as $key => $value) {
+            Setting::query()->updateOrCreate(['key' => $key], ['value' => $value]);
+        }
+
         foreach (self::SCREENS as $screen) {
             foreach (self::VOUCHERS as $suffix => $amount) {
                 Voucher::query()->create([

@@ -26,7 +26,8 @@ export MAIL_MAILER=log
 export MAIL_REDIRECT_TO=
 export LOG_CHANNEL=single
 export LOG_LEVEL=debug
-# No payment keys: TestGateway pays every order at once.
+# As in the shop (MA-359): no payment operator, Kasia confirms the money in the panel.
+export PRZELEWY24_ENABLED=false
 export PRZELEWY24_MERCHANT_ID= PRZELEWY24_POS_ID= PRZELEWY24_CRC= PRZELEWY24_API_KEY=
 
 mkdir -p storage/e2e

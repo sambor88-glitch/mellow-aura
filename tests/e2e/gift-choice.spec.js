@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { chooseBlikToPhone, confirmPayment } from './manual-payment.js';
 
 // „Podaruj wybór” (MA-235): the buyer switches the mug configurator to the card, pays for the size and the delivery,
 // and the person it is for types the code, writes her text, picks the glaze and the parcel locker.
@@ -80,11 +81,14 @@ test('a card bought in the configurator is chosen on by the person it is for', a
         await page.locator('[name="email"]').fill(email);
         await page.locator('[name="phone"]').fill('600100200');
         await page.locator('[name="name"]').fill('Anna Testowa');
-        await page.locator('input[name="payment_method"][value="blik"]').check({ force: true });
+        await chooseBlikToPhone(page);
         await page.locator('[name="accept_terms"]').check();
-        await page.locator('#blik_code').fill('123456');
         await page.locator('form[action$="/zamowienie"] button[type="submit"]').click();
         await page.waitForURL('**/zamowienie/potwierdzenie');
+
+        // The card goes out once Kasia has the money.
+        const orderNumber = (await page.locator('main').innerText()).match(/MA-\d{4}-\d{4}/)?.[0];
+        await confirmPayment(page, orderNumber);
     });
 
     const code = cardCodeFor(email);

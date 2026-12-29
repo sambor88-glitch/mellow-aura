@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
+import { BLIK_PHONE, chooseBlikToPhone, confirmPayment } from './manual-payment.js';
 
 // A custom order from the idea to the paid deposit (MA-200), in a real browser, as the customer and as Kasia:
 // the form with a photo → a mail to Kasia with the photo and a copy for the customer → Kasia's quote in the panel →
-// a link for half of it → the customer pays with BLIK (TestGateway pays at once) → the panel shows the link paid
+// a link for half of it → the customer pays by BLIK to phone and Kasia marks the money → the panel shows the link paid
 // and the idea „W realizacji”, with the rest still to send.
 
 const logFile = new URL('../../storage/logs/laravel.log', import.meta.url);
@@ -219,23 +220,24 @@ test('a custom order goes from the idea with a photo to the paid deposit', async
         await expect(page.locator('main')).toContainText('Zamówienie indywidualne: Kubki z napisem');
         await expect(page.locator('main')).toContainText('Wycena 300 zł');
 
-        await page.locator('input[name="payment_method"][value="blik"]').check({ force: true });
-
-        const code = page.locator('#blik_code');
-
-        if (await code.isVisible()) {
-            await code.fill('123456');
-        }
-
+        await chooseBlikToPhone(page);
         await page.locator('[name="accept_terms"]').check();
-        await page.getByRole('button', { name: 'Płacę 150 zł' }).click();
+        await page.getByRole('button', { name: 'Zamawiam i płacę 150 zł' }).click();
 
         await page.waitForURL('**/zamowienia-indywidualne/platnosc/potwierdzenie');
-        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dziękuję, zaczynam');
+        await expect(page.locator('main')).toContainText(BLIK_PHONE);
         await expectNoSideScroll(page);
 
         orderNumber = (await page.locator('main').innerText()).match(/MA-\d{4}-\d{4}/)?.[0];
         expect(orderNumber, 'the confirmation shows the payment number').toBeTruthy();
+
+        // Until Kasia has the money the link shows the same order again instead of a second one.
+        await page.goto(paymentUrl);
+        await expect(page.locator('main')).toContainText(orderNumber);
+    });
+
+    await test.step('Kasia marks the money and the link is used up', async () => {
+        await confirmPayment(page, orderNumber);
 
         // The link is used up: opened again it says so instead of taking the money twice.
         await page.goto(paymentUrl);
