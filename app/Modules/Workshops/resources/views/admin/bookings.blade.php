@@ -26,8 +26,12 @@
                                 <a href="mailto:{{ $order->email }}">{{ $order->email }}</a>@if ($order->phone) · <a href="tel:{{ preg_replace('/[^\d+]/', '', $order->phone) }}">{{ $order->phone }}</a>@endif
                             </div>
                             <div class="mt-1 text-[12.5px] text-muted tabular-nums">
-                                <a href="{{ route('admin.orders.show', $order) }}">{{ $order->number }}</a> · {{ $booking->paidLabel() }} · zapis {{ $booking->created_at->format('j.m, H:i') }}
+                                <a href="{{ route('admin.orders.show', $order) }}">{{ $order->number }}</a> · {{ $booking->status === BookingStatus::Held ? 'do zapłaty '.$order->money($order->amountDue()).', '.$order->payment_method->label() : $booking->paidLabel() }} · zapis {{ $booking->created_at->format('j.m, H:i') }}
                             </div>
+                            @if ($booking->status === BookingStatus::Held && $order->payment_method->isManual())
+                                {{-- Nobody but Kasia confirms this money (MA-359); the button is on the order. --}}
+                                <p class="mt-1.5 text-[13px] leading-[1.6] text-graphite">Trzymam miejsce do {{ $booking->expires_at->format('j.m, H:i') }}. Gdy zobaczysz wpłatę, <a href="{{ route('admin.orders.show', $order) }}">potwierdź ją w zamówieniu {{ $order->number }}</a>.</p>
+                            @endif
                         </div>
                         <span class="flex-none rounded-full px-3 py-[5px] text-[11.5px] {{ $booking->status->chipClass() }}">{{ $booking->status->label() }}</span>
                     </div>
@@ -95,6 +99,8 @@
                             </label>
                         @elseif ($booking->status === BookingStatus::Overbooked)
                             <p class="text-[13px] text-muted">Klient dostał już maila o zwrocie.</p>
+                        @elseif ($order->payment_method->isManual())
+                            <p class="max-w-[62ch] text-[13px] text-muted">Wpłaty jeszcze nie potwierdziłaś, a klient nie dostanie maila o anulowaniu. Jeśli mógł już wysłać pieniądze, napisz do niego.</p>
                         @else
                             <p class="text-[13px] text-muted">Jeszcze nie zapłacił — nie ma czego zwracać.</p>
                         @endif

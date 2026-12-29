@@ -28,6 +28,7 @@ use App\Modules\Workshops\Http\Requests\BookWorkshopRequest;
 use App\Modules\Workshops\Models\WorkshopBooking;
 use App\Modules\Workshops\Models\WorkshopDate;
 use App\Modules\Workshops\Support\BookingCalendar;
+use App\Modules\Workshops\Support\SeatPayment;
 use App\Modules\Workshops\Support\WorkshopTypes;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,7 +41,9 @@ use Illuminate\Support\Facades\RateLimiter;
  * Booking a seat on a workshop date (/warsztaty-ceramiczne-krakow/zapis/{date}). The booking is an order in Checkout
  * with one item and nothing to deliver, paid the way the shop is paid: the same gateway, the same BLIK page and the
  * same notification from Przelewy24. The seats are held while the payment goes (PlaceBooking) and become hers when it
- * is confirmed (ConfirmBooking, from MarkOrderPaid). Search engines never index these pages.
+ * is confirmed (ConfirmBooking, from MarkOrderPaid). Without an operator (MA-359) the customer sends the money herself,
+ * the seats wait until the order's payment_due_at (SeatPayment) and Kasia confirms them in the panel.
+ * Search engines never index these pages.
  *
  * One field takes any voucher code (MA-244): a workshop voucher books the seats printed on it and pays for them
  * (MA-137); amount vouchers pay their balance towards the sum and leave the rest for the gateway. The codes travel with
@@ -56,19 +59,19 @@ class BookingController extends Controller
     /** Wrong voucher codes allowed from one address per minute. */
     private const VOUCHER_ATTEMPTS = 5;
 
-    public function __construct(private RestoreVoucherBalance $restoreVoucherBalance) {}
+    public function __construct(private RestoreVoucherBalance $restoreVoucherBalance, private SeatPayment $seatPayment) {}
 
     /**
-     * Paid online only: a bank transfer would hold a seat for days. BLIK, card and Przelewy24 (MA-136).
+     * The ways to pay the form takes for a date; without one, for a date far enough for any of them (SeatPayment).
      *
      * @return list<PaymentMethod>
      */
-    public static function paymentMethods(): array
+    public static function paymentMethods(?WorkshopDate $date = null): array
     {
-        return array_values(array_filter(PaymentMethod::for('PLN'), fn (PaymentMethod $method) => $method !== PaymentMethod::BankTransfer));
+        return app(SeatPayment::class)->methods($date);
     }
 
-    public function create(WorkshopDate $date, WorkshopTypes $types, Settings $settings, PaymentGateway $gateway): Response|RedirectResponse
+    public function create(Request $request, WorkshopDate $date, WorkshopTypes $types, Settings $settings, PaymentGateway $gateway): Response|RedirectResponse
     {
         $workshop = $this->workshop($date, $types);
 
@@ -76,19 +79,24 @@ class BookingController extends Controller
             return to_route('workshops.index');
         }
 
-        $methods = collect(self::paymentMethods());
+        $methods = collect(self::paymentMethods($date));
         $codes = $this->codes(old('vouchers'));
         // A workshop voucher books by itself; otherwise the amount vouchers typed so far, in the order typed.
         $workshopVoucher = Voucher::query()->whereIn('code', $codes)->whereNull('amount_minor')->whereNull('redeemed_at')->first();
         $chosen = PaymentMethod::tryFrom((string) old('payment_method'));
+        // Her own seats still waiting for the money: a new booking takes their place, so they count as free for her.
+        $awaited = $this->awaitedBooking($request, $date);
 
         return response()->view('workshops::booking', [
             'date' => $date,
             'workshop' => $workshop,
-            'seatsLeft' => $seatsLeft = $date->seatsLeft(),
+            'seatsLeft' => $seatsLeft = $date->seatsLeft() + ($awaited->seats ?? 0),
+            'awaited' => $awaited,
             'maxSeats' => min($seatsLeft, self::MAX_SEATS),
             'paymentMethods' => $methods,
-            'selectedPayment' => ($chosen !== null && $methods->contains($chosen) ? $chosen : $methods->first())->value,
+            'selectedPayment' => ($chosen !== null && $methods->contains($chosen) ? $chosen : $methods->first())?->value,
+            // Payment method => until when the seats wait for money she sends herself.
+            'heldUntil' => $methods->mapWithKeys(fn (PaymentMethod $method) => [$method->value => $this->seatPayment->dueAt($date, $method)])->filter(),
             'blikCode' => $gateway->takesBlikCode(),
             // „Masz kod vouchera?” only once there is a voucher it could take: one for this workshop or one with a balance.
             'takesVouchers' => Voucher::query()->where(fn ($voucher) => $voucher->where('workshop_code', $date->workshop_code)->orWhereNotNull('amount_minor'))->exists(),
@@ -128,7 +136,7 @@ class BookingController extends Controller
         }
 
         // A form left for Przelewy24's page and come back to: its unpaid booking gives the voucher money back first.
-        $this->releaseVoucherHolds($request);
+        $this->releaseVoucherHolds($request, $date);
 
         $code = trim((string) $request->input('voucher_code'));
         $kept = $this->codes($request->input('vouchers'));
@@ -196,11 +204,19 @@ class BookingController extends Controller
         }
 
         $data = $request->validated();
-        $this->releaseVoucherHolds($request);
 
-        if ($data['payment_method'] === PaymentMethod::Voucher->value) {
+        if (($awaited = $this->awaitedBooking($request, $date)) !== null) {
+            $release($awaited->order);
+        }
+
+        $this->releaseVoucherHolds($request, $date);
+
+        if (($data['payment_method'] ?? null) === PaymentMethod::Voucher->value) {
             return $this->storeWithVoucher($request, $date, $workshop, $data, $types, $placeBooking);
         }
+
+        // Only vouchers can pay for a date with no way to send the money (BookWorkshopRequest).
+        $data['payment_method'] ??= PaymentMethod::Voucher->value;
         $seats = (int) $data['seats'];
 
         // She pays the sum the screen showed. If Kasia changed the price meanwhile, show the new one first.
@@ -330,8 +346,9 @@ class BookingController extends Controller
     }
 
     /**
-     * Where the booking ends: paid with her seats, paid too late for a full date, or still waiting for Przelewy24.
-     * A failed payment frees the seats and goes back to the form.
+     * Where the booking ends: paid with her seats, paid too late for a full date, or still waiting — for Przelewy24, or
+     * for money she sends herself, with the details to send it (MA-359). A failed payment, or one that never came in
+     * time, frees the seats and goes back to the form.
      */
     public function confirmation(Request $request, SettlePayment $settle, ReleaseBooking $release, PaymentGateway $gateway, Settings $settings, BookingCalendar $calendar): Response|RedirectResponse
     {
@@ -351,12 +368,21 @@ class BookingController extends Controller
             return to_route('checkout.blik');
         }
 
-        if ($order->payment_status === PaymentStatus::Failed) {
+        $manual = $order->payment_method->isManual();
+
+        // Seats that no longer wait for a transfer: the time ran out, or Kasia cancelled the booking.
+        if ($order->payment_status === PaymentStatus::Failed
+            || ($manual && $order->payment_status === PaymentStatus::Pending && ! $booking->awaitsPayment())) {
+            $cancelled = $booking->status === BookingStatus::Cancelled;
             $release($order);
             $request->session()->forget('checkout.order');
 
             return to_route('workshops.booking.create', $booking->workshop_date_id)
-                ->with('booking_notice', 'Bank nie przyjął płatności, więc miejsce wróciło do puli. Spróbuj jeszcze raz albo wybierz inny sposób płatności.');
+                ->with('booking_notice', match (true) {
+                    $manual && $cancelled => 'Ten zapis jest już anulowany, więc nie wysyłaj za niego pieniędzy. Jeśli już wyszły, napisz do mnie.',
+                    $manual => 'Czas na wpłatę minął, więc miejsce wróciło do puli. Możesz zapisać się jeszcze raz. Jeśli pieniądze już wyszły, napisz do mnie, zanim zapłacisz drugi raz.',
+                    default => 'Bank nie przyjął płatności, więc miejsce wróciło do puli. Spróbuj jeszcze raz albo wybierz inny sposób płatności.',
+                });
         }
 
         /** @var WorkshopBooking $booking */
@@ -370,6 +396,8 @@ class BookingController extends Controller
             'booking' => $booking,
             'date' => $booking->workshopDate,
             'paid' => $paid,
+            // She sends the money herself: the page says how and until when.
+            'awaited' => ! $paid && $manual,
             'overbooked' => $overbooked,
             'analytics' => $paid && ! $overbooked ? $this->analytics($order, $booking) : null,
             'location' => $settings->get('location_description'),
@@ -396,17 +424,32 @@ class BookingController extends Controller
     }
 
     /**
+     * The booking this session placed for the same date, while its seats wait for money the customer sends herself
+     * (MA-359). Booking the date again replaces it, so changing the way to pay never holds the seats twice for days.
+     */
+    private function awaitedBooking(Request $request, WorkshopDate $date): ?WorkshopBooking
+    {
+        $number = $request->session()->get('checkout.order');
+        $order = $number === null ? null : Order::query()->where('number', $number)->where('payment_status', PaymentStatus::Pending)->first();
+        $booking = $order?->payment_method->isManual() ? $order->workshopBooking : null;
+
+        return $booking?->workshop_date_id === $date->id && $booking->awaitsPayment() ? $booking : null;
+    }
+
+    /**
      * The last booking this session placed, if it is still waiting for the payment and the customer is booking again:
      * the voucher money it holds is free again. Its seats wait out their hold as before, and a payment that comes later
      * takes the money again if the voucher still has it (Gifts\Actions\CaptureVoucherBalance). An order from the shop's
-     * checkout is left alone.
+     * checkout is left alone, and so is a booking of another date that still waits for a transfer: it needs its voucher.
      */
-    private function releaseVoucherHolds(Request $request): void
+    private function releaseVoucherHolds(Request $request, WorkshopDate $date): void
     {
         $number = $request->session()->get('checkout.order');
         $previous = $number === null ? null : Order::query()->where('number', $number)->where('payment_status', '!=', PaymentStatus::Paid)->first();
 
-        if ($previous?->workshopBooking !== null) {
+        $booking = $previous?->workshopBooking;
+
+        if ($booking !== null && ! ($previous->payment_method->isManual() && $booking->awaitsPayment() && $booking->workshop_date_id !== $date->id)) {
             $this->restoreVoucherBalance->abandoned($previous);
         }
     }
