@@ -12,6 +12,10 @@
     $voucherUses = \App\Modules\Gifts\Support\VoucherBalance::split($amountVouchers, $price * $seats);
     $vouchersPaid = (int) $voucherUses->sum('amount');
     $due = $price * $seats - $vouchersPaid;
+    // Without an operator the customer sends the money herself (MA-359); a near date may have no way to do it.
+    $manual = ! PaymentMethod::online();
+    $contactUrl = route('content.contact', ['temat' => 'Warsztaty i terminy']);
+    $moment = fn ($at) => $at->locale('pl')->isoFormat('ddd[.] D MMMM, HH:mm');
     $link = 'min-h-11 text-[12.5px] text-brown underline underline-offset-2 hover:text-ink';
     $glass = 'glass mb-4 rounded-[26px] px-[clamp(20px,3vw,34px)] py-[clamp(22px,3vw,30px)]';
     $radio = 'group flex cursor-pointer items-center gap-3.5 rounded-[20px] border border-line bg-cream/60 px-[18px] py-[15px] transition-[border-color,background-color,transform] duration-300 hover:-translate-y-0.5 hover:border-ink has-checked:border-navy has-checked:bg-navy-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-navy';
@@ -23,14 +27,39 @@
         <h1 class="mb-4 font-serif text-[length:clamp(40px,5.6vw,80px)] leading-[.96] font-light tracking-[-0.02em] text-balance">{{ $workshop['name'] }}</h1>
         <p class="mb-10 max-w-[52ch] text-[16.5px] text-lead">
             <time datetime="{{ $date->starts_at->toIso8601String() }}">{{ $when }}</time>@if ($workshop['duration_label']) &middot; {{ $workshop['duration_label'] }}@endif.
-            Miejsce jest Twoje, gdy tylko bank potwierdzi płatność{{ $takesVouchers ? ' — albo od razu, gdy płaci voucher' : '' }}.
+            @if ($manual)
+                Miejsce trzymam od zapisu, a potwierdzam mailem, gdy wpłata dojdzie{{ $takesVouchers ? ' — albo od razu, gdy płaci voucher' : '' }}.
+            @else
+                Miejsce jest Twoje, gdy tylko bank potwierdzi płatność{{ $takesVouchers ? ' — albo od razu, gdy płaci voucher' : '' }}.
+            @endif
         </p>
+
+        @if ($awaited)
+            <div role="status" class="{{ $glass }} max-w-[620px]">
+                <p class="text-[15px] leading-[1.65] text-lead">
+                    Masz już zapis {{ $awaited->order->number }} na ten termin (miejsca: {{ $awaited->seats }}) — czekam na wpłatę do {{ $moment($awaited->expires_at) }}. Nowy zapis go zastąpi.
+                    <a href="{{ route('workshops.booking.confirmation') }}" class="mt-2 block text-graphite underline underline-offset-4 hover:text-ink">Pokaż dane do wpłaty</a>
+                </p>
+            </div>
+        @endif
 
         @if ($seatsLeft === 0)
             <div class="{{ $glass }} max-w-[620px]">
                 <h2 class="mb-3 font-serif text-[30px] leading-none font-light">Ten termin jest już pełny</h2>
                 <p class="mb-5 text-[15px] leading-[1.65] text-lead">Wybierz inny termin albo napisz do mnie — gdy ktoś zrezygnuje, dam znać.</p>
+                @if (session('booking_notice'))
+                    <p role="alert" class="mb-5 rounded-[14px] border border-alert-line bg-alert px-3.5 py-3 text-[13.5px] text-alert-text">{{ session('booking_notice') }}</p>
+                @endif
                 <x-shared::button href="{{ route('workshops.index') }}#workshop-dates">Wybieram inny termin</x-shared::button>
+            </div>
+        @elseif ($paymentMethods->isEmpty() && ! $takesVouchers)
+            <div class="{{ $glass }} max-w-[620px]">
+                <h2 class="mb-3 font-serif text-[30px] leading-none font-light">Na ten termin napisz do mnie</h2>
+                <p class="mb-5 text-[15px] leading-[1.65] text-lead">Warsztat jest już niedługo i przelew nie zdąży dojść. Napisz — umówimy się na wpłatę i zapiszę Cię sama.</p>
+                @if (session('booking_notice'))
+                    <p role="alert" class="mb-5 rounded-[14px] border border-alert-line bg-alert px-3.5 py-3 text-[13.5px] text-alert-text">{{ session('booking_notice') }}</p>
+                @endif
+                <x-shared::button href="{{ $contactUrl }}">Napisz do mnie</x-shared::button>
             </div>
         @else
             <form method="post" action="{{ route('workshops.booking.store', $date) }}" novalidate data-submit-once x-on:pageshow.window="if ($event.persisted) sending = false"
@@ -89,7 +118,7 @@
                                 @error('seats')
                                     <p id="seats-note" class="mt-1.5 text-[13px] text-error">{{ $message }}</p>
                                 @else
-                                    <p id="seats-note" class="mt-1.5 text-[12.5px] text-hint">Na ten termin: {{ $date->seatsLeftLabel() }}</p>
+                                    <p id="seats-note" class="mt-1.5 text-[12.5px] text-hint">Na ten termin: {{ $awaited ? 'wolne miejsca razem z Twoim zapisem: '.$seatsLeft : $date->seatsLeftLabel() }}</p>
                                 @enderror
                             </div>
                             @endif
@@ -101,13 +130,16 @@
                     <fieldset x-show="due > 0" @if ($due === 0) x-cloak @endif class="{{ $glass }}">
                         <legend class="float-left mb-4 flex w-full items-baseline gap-3 font-serif text-[30px] leading-none font-light"><span aria-hidden="true" class="text-[22px] text-rose italic">ii</span>Płatność</legend>
                         <div class="clear-both grid gap-2.5">
+                            @if ($paymentMethods->isEmpty())
+                                <p class="text-[15px] leading-[1.65] text-lead">Warsztat jest już niedługo i przelew nie zdąży dojść. Zapiszesz się tu voucherem, który pokrywa całość, a bez niego <a href="{{ $contactUrl }}">napisz do mnie</a> — umówimy się na wpłatę.</p>
+                            @endif
                             @foreach ($paymentMethods as $method)
                                 <label class="{{ $radio }}">
                                     <input type="radio" name="payment_method" value="{{ $method->value }}" x-model="payment" @checked($selectedPayment === $method->value) class="sr-only">
                                     <span class="grid size-4 flex-none place-items-center rounded-full border border-label"><span class="size-2 rounded-full group-has-checked:bg-navy"></span></span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block text-[15px]">{{ $method->title() }}</span>
-                                        <span class="mt-0.5 block text-[12.5px] text-label">{{ $method->hint() }}</span>
+                                        <span class="mt-0.5 block text-[12.5px] text-label">{{ $method === PaymentMethod::BankTransfer ? 'Potwierdzę zapis, gdy przelew dojdzie' : $method->hint() }}</span>
                                     </span>
                                 </label>
                             @endforeach
@@ -213,7 +245,7 @@
                             <p id="accept-terms-error" class="mt-1.5 text-[13px] text-error">{{ $message }}</p>
                         @enderror
 
-                        <x-shared::button variant="pay" class="mt-5">
+                        <x-shared::button variant="pay" class="mt-5" :x-show="$paymentMethods->isEmpty() && ! $byWorkshopVoucher ? 'due === 0' : null" :x-cloak="$paymentMethods->isEmpty() && ! $byWorkshopVoucher && $due > 0">
                             @if ($byWorkshopVoucher)
                                 Zapisuję się z voucherem
                             @else
@@ -222,7 +254,14 @@
                             @endif
                         </x-shared::button>
                         <p class="mt-3 text-center text-[12px] leading-[1.5] text-hint">
-                            <span x-show="due > 0" @if ($byWorkshopVoucher || $due === 0) x-cloak @endif>Trzymam miejsce {{ WorkshopBooking::HOLD_MINUTES }} minut na płatność.</span>
+                            <span x-show="due > 0" @if ($byWorkshopVoucher || $due === 0) x-cloak @endif>
+                                @if (! $manual)
+                                    Trzymam miejsce {{ WorkshopBooking::HOLD_MINUTES }} minut na płatność.
+                                @endif
+                                @foreach ($heldUntil as $method => $until)
+                                    <span x-show="payment === @js($method)" @if ($selectedPayment !== $method) x-cloak @endif>Trzymam miejsce do {{ $moment($until) }} — do tej pory czekam na wpłatę.</span>
+                                @endforeach
+                            </span>
                             @if ($location) Pracownia: {{ $location }}. @endif Dokładny adres podaję po zapisie.
                         </p>
                     </div>

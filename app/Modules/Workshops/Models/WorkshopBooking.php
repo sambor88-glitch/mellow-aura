@@ -31,7 +31,7 @@ class WorkshopBooking extends Model
 {
     /**
      * How long the seats wait for the payment: the BLIK code with its two minutes and a new one, or Przelewy24's
-     * page. A payment that comes later still gets the seats if they are free (ConfirmBooking).
+     * page. Money the customer sends herself has more time (Support\SeatPayment). A payment that comes later still gets the seats if they are free (ConfirmBooking).
      */
     public const HOLD_MINUTES = 15;
 
@@ -59,9 +59,15 @@ class WorkshopBooking extends Model
     {
         return match ($this->status) {
             BookingStatus::Confirmed, BookingStatus::Overbooked => true,
-            BookingStatus::Held => $this->expires_at->isFuture(),
+            BookingStatus::Held => $this->awaitsPayment(),
             default => false,
         };
+    }
+
+    /** Whether the seats are held and the money may still come. */
+    public function awaitsPayment(): bool
+    {
+        return $this->status === BookingStatus::Held && $this->expires_at->isFuture();
     }
 
     /**

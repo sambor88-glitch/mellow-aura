@@ -2,6 +2,8 @@
 @use('App\Modules\Shared\Support\Money')
 @php
     $amount = Money::format($link->amount);
+    // Without an operator the customer sends the money herself (MA-359).
+    $manual = ! PaymentMethod::online();
     $glass = 'glass mb-4 rounded-[26px] px-[clamp(20px,3vw,34px)] py-[clamp(22px,3vw,30px)]';
     $radio = 'group flex cursor-pointer items-center gap-3.5 rounded-[20px] border border-line bg-cream/60 px-[18px] py-[15px] transition-[border-color,background-color,transform] duration-300 hover:-translate-y-0.5 hover:border-ink has-checked:border-navy has-checked:bg-navy-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-navy';
 @endphp
@@ -23,8 +25,15 @@
                 <a href="{{ route('content.contact', ['temat' => 'Zamówienie indywidualne']) }}" class="inline-flex min-h-[52px] items-center rounded-full bg-ink px-[30px] text-[14px] text-linen transition duration-300 hover:bg-rose hover:text-ink">Napisz do mnie</a>
             </div>
         @else
-            <p class="mb-10 max-w-[52ch] text-[16.5px] text-lead">{{ $idea->name }}, zaczynam pracę, gdy tylko bank potwierdzi wpłatę.</p>
+            @if ($awaited)
+                <p class="mb-8 max-w-[52ch] text-[16.5px] text-lead">{{ $idea->name }}, zamówienie {{ $awaited->number }} czeka już na Twoją wpłatę. Gdy ją zobaczę, zaczynam pracę. Jeśli pieniądze już wyszły, nie musisz nic robić.</p>
+                <div class="max-w-[480px]">@include('checkout::transfer-details', ['order' => $awaited])</div>
+            @else
+                <p class="mb-10 max-w-[52ch] text-[16.5px] text-lead">{{ $idea->name }}, zaczynam pracę, gdy tylko {{ $manual ? 'zobaczę Twoją wpłatę' : 'bank potwierdzi wpłatę' }}.</p>
+            @endif
 
+            {{-- With an order already waiting, the form only changes the way to pay, so it needs another way to change to. --}}
+            @if ($state === 'open' && ($awaited === null || $paymentMethods->contains(fn ($method) => $method !== $awaited->payment_method)))
             <form method="post" action="{{ route('custom-orders.payment.store', $link->token) }}" novalidate data-submit-once
                   x-data="{ payment: @js($selectedPayment), blik: '' }"
                   class="flex flex-wrap items-start gap-[clamp(24px,4vw,56px)]">
@@ -32,7 +41,7 @@
 
                 <div class="min-w-0 flex-[1_1_480px]">
                     <fieldset class="{{ $glass }}">
-                        <legend class="float-left mb-4 flex w-full items-baseline gap-3 font-serif text-[30px] leading-none font-light"><span aria-hidden="true" class="text-[22px] text-rose italic">i</span>Płatność</legend>
+                        <legend class="float-left mb-4 flex w-full items-baseline gap-3 font-serif text-[30px] leading-none font-light"><span aria-hidden="true" class="text-[22px] text-rose italic">i</span>{{ $awaited ? 'Wolisz inaczej?' : 'Płatność' }}</legend>
                         <div class="clear-both grid gap-2.5">
                             @foreach ($paymentMethods as $method)
                                 <label class="{{ $radio }}">
@@ -40,7 +49,7 @@
                                     <span class="grid size-4 flex-none place-items-center rounded-full border border-label"><span class="size-2 rounded-full group-has-checked:bg-navy"></span></span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block text-[15px]">{{ $method->title() }}</span>
-                                        <span class="mt-0.5 block text-[12.5px] text-label">{{ $method->hint() }}</span>
+                                        <span class="mt-0.5 block text-[12.5px] text-label">{{ $method === PaymentMethod::BankTransfer ? 'Zacznę, gdy przelew dojdzie' : $method->hint() }}</span>
                                     </span>
                                 </label>
                             @endforeach
@@ -93,6 +102,7 @@
                             <p role="alert" class="mt-4 rounded-[14px] border border-alert-line bg-alert px-3.5 py-3 text-[13.5px] text-alert-text">{{ session('payment_notice') }}</p>
                         @endif
 
+                        @unless ($awaited)
                         <label class="mt-2 -mb-3 flex cursor-pointer items-start gap-2.5 py-3 text-[13.5px] leading-[1.5] text-graphite">
                             <input type="checkbox" name="accept_terms" value="1" @checked(old('accept_terms'))
                                    @error('accept_terms') aria-invalid="true" aria-describedby="accept-terms-error" @enderror
@@ -102,14 +112,16 @@
                         @error('accept_terms')
                             <p id="accept-terms-error" class="mt-1.5 text-[13px] text-error">{{ $message }}</p>
                         @enderror
+                        @endunless
 
                         <x-shared::button variant="pay" class="mt-5">
-                            Płacę {{ $amount }}
+                            {{ $awaited ? 'Zmieniam sposób płatności' : ($manual ? 'Zamawiam i płacę ' : 'Płacę ').$amount }}
                         </x-shared::button>
                         <p class="mt-3 text-center text-[12px] leading-[1.5] text-hint">Link jest ważny do {{ $link->expires_at->locale('pl')->translatedFormat('j F') }}.</p>
                     </div>
                 </div>
             </form>
+            @endif
         @endif
     </div>
 </x-shared::layout>

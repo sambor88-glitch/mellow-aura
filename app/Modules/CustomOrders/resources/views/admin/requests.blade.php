@@ -105,6 +105,10 @@
                                             <span>· wysłany {{ $link->created_at->format('j.m') }}</span>
                                             @if ($link->status === PaymentLinkStatus::Paid)
                                                 <span class="rounded-full bg-success-soft px-2 py-[2px] text-[11.5px] text-success-text">Opłacony {{ $link->paid_at->format('j.m') }}</span>
+                                            @elseif ($awaited = $link->awaitedOrder())
+                                                {{-- She chose BLIK to phone or a transfer; Kasia confirms the money on the order (MA-359). --}}
+                                                <span class="rounded-full bg-rose px-2 py-[2px] text-[11.5px] text-ink">Czeka na wpłatę{{ $awaited->payment_due_at ? ' do '.$awaited->payment_due_at->format('j.m, H:i') : '' }}</span>
+                                                <span>{{ $awaited->payment_method->label() }} · <a href="{{ route('admin.orders.show', $awaited) }}">potwierdź w zamówieniu {{ $awaited->number }}</a></span>
                                             @elseif ($link->status === PaymentLinkStatus::Open && $link->expires_at->isFuture())
                                                 <span class="rounded-full bg-navy-soft px-2 py-[2px] text-[11.5px] text-navy-text">Czeka do {{ $link->expires_at->format('j.m') }}</span>
                                                 <a href="{{ $link->url() }}" target="_blank" rel="noopener" class="text-[12.5px] [overflow-wrap:anywhere]">{{ $link->url() }}</a>

@@ -7,7 +7,7 @@ namespace App\Modules\Workshops\Enums;
  */
 enum BookingStatus: string
 {
-    /** The order is placed and waits for the payment; the seats are kept for WorkshopBooking::HOLD_MINUTES. */
+    /** The order is placed and waits for the payment; the seats are kept until the booking's expires_at. */
     case Held = 'held';
 
     /** Paid, the seats are hers. */

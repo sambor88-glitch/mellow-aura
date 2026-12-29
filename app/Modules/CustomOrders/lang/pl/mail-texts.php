@@ -10,7 +10,7 @@ return [
     ],
     'payment_link' => [
         'subject' => 'Link do płatności: {kwota}',
-        'intro' => '{imie}, zaczynam pracę, gdy tylko przyjdzie wpłata. Zapłacisz BLIK-iem, kartą albo przelewem przez Przelewy24.',
+        'intro' => '{imie}, zaczynam pracę, gdy tylko przyjdzie wpłata. Jak zapłacić, wybierzesz na stronie z linku.',
         'outro' => 'Masz pytanie przed zapłatą? Odpisz na tego maila — trafi prosto do mnie.',
     ],
 ];
