@@ -1,0 +1,110 @@
+# CI on GitLab, the same checks as the former GitHub Actions: `tests`, `e2e` and `lighthouse` on every merge request
+# and on main, `panel-audit` by hand. Jobs go to the hosted runners, or to the project's own runner when the
+# CI/CD variable RUNNER_TAG names its tag (docs/migracja-gitlab.md).
+
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+variables:
+  RUNNER_TAG: saas-linux-small-amd64
+  COMPOSER_CACHE_DIR: $CI_PROJECT_DIR/.cache/composer
+  npm_config_cache: $CI_PROJECT_DIR/.cache/npm
+
+default:
+  # The tag must match @playwright/test in package.json: the browser comes with the image.
+  image: mcr.microsoft.com/playwright:v1.63.0-noble
+  tags:
+    - $RUNNER_TAG
+  interruptible: true
+  before_script:
+    - bash .gitlab/ci/setup.sh
+  cache:
+    key:
+      files:
+        - composer.lock
+        - package-lock.json
+    paths:
+      - .cache/composer
+      - .cache/npm
+
+tests:
+  stage: test
+  timeout: 20 minutes
+  services:
+    - name: mysql:8.4
+      alias: mysql
+  variables:
+    MYSQL_ROOT_PASSWORD: root
+    MYSQL_DATABASE: mellowaura_test
+    DB_CONNECTION: mysql
+    DB_HOST: mysql
+    DB_PORT: '3306'
+    DB_DATABASE: mellowaura_test
+    DB_USERNAME: root
+    DB_PASSWORD: root
+  script:
+    - vendor/bin/pint --test
+    - php artisan test
+    # Migrations and seeders on MySQL.
+    - php artisan migrate:fresh --seed --force
+
+# The whole purchase in Chromium, at 1280 px and as an iPhone 13 (tests/e2e, MA-198), on SQLite.
+e2e:
+  stage: test
+  timeout: 20 minutes
+  script:
+    # The panel account's password lives only in this job.
+    - export E2E_ADMIN_PASSWORD=$(openssl rand -hex 16)
+    - npx playwright test
+  artifacts:
+    name: e2e-results
+    when: on_failure
+    expire_in: 7 days
+    paths:
+      - test-results/
+      - playwright-report/
+      - storage/logs/laravel.log
+
+# Performance budget (MA-267): Lighthouse on the key pages, phone and desktop, median of three runs.
+# The thresholds live in lighthouserc.cjs.
+lighthouse:
+  stage: test
+  timeout: 25 minutes
+  script:
+    - export CHROME_PATH=$(node -p "require('@playwright/test').chromium.executablePath()")
+    - bash tests/lighthouse/run.sh
+  artifacts:
+    name: lighthouse-results
+    when: always
+    expire_in: 14 days
+    paths:
+      - lighthouse-results/
+
+# Every panel screen on a phone (MA-335): the browser tests fill the shop, then tests/audit walks /panel/* at 390 and
+# 360 px. Start it by hand from the pipeline.
+panel-audit:
+  stage: test
+  timeout: 40 minutes
+  rules:
+    - when: manual
+      allow_failure: true
+  script:
+    - export E2E_ADMIN_PASSWORD=$(openssl rand -hex 16)
+    - bash tests/e2e/serve.sh > serve.log 2>&1 &
+    - for i in $(seq 1 90); do curl -sf http://127.0.0.1:8123/up > /dev/null && break; sleep 2; done
+    - curl -sf http://127.0.0.1:8123/up > /dev/null || { cat serve.log; exit 1; }
+    # Orders, bookings, gift cards and ideas for the panel to show. A failing flow only means less data.
+    - npx playwright test -c playwright.audit.config.js --project=flows || true
+    - npx playwright test -c playwright.audit.config.js --project=audit
+  artifacts:
+    name: panel-audit
+    when: always
+    expire_in: 14 days
+    paths:
+      - audit-results/
+      - serve.log

@@ -43,6 +43,5 @@ for preset in mobile desktop; do
 done
 
 node tests/lighthouse/summary.mjs | tee lighthouse-results/summary.md
-[ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat lighthouse-results/summary.md >> "$GITHUB_STEP_SUMMARY"
 
 exit $status

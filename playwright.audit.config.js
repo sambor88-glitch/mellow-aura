@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// The panel audit on a phone (MA-335). The server runs on its own (.github/workflows/panel-audit.yml), so the
+// The panel audit on a phone (MA-335). The server runs on its own (the `panel-audit` job in .gitlab-ci.yml), so the
 // browser tests can fill the shop first and the audit walks the panel on the same database:
 //   npx playwright test -c playwright.audit.config.js --project=flows   # orders, bookings, cards, ideas
 //   npx playwright test -c playwright.audit.config.js --project=audit   # every panel screen at 390 and 360 px

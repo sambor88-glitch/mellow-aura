@@ -4,7 +4,7 @@ import path from 'node:path';
 
 // Every panel screen on a phone (MA-335): the browser walks /panel/* from the menu and the links on each screen,
 // opens every tab and every folded list, and checks what a person sees at 390 and 360 px. Findings and full-page
-// screenshots land in audit-results/. Run after tests/e2e have filled the shop: .github/workflows/panel-audit.yml.
+// screenshots land in audit-results/. Run after tests/e2e have filled the shop: the `panel-audit` job in .gitlab-ci.yml.
 
 const OUT = 'audit-results';
 const VIEWPORTS = [
