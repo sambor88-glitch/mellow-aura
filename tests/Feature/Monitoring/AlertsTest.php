@@ -5,6 +5,9 @@ namespace Tests\Feature\Monitoring;
 use App\Modules\Content\Mail\ContactMessageReceived;
 use App\Modules\Monitoring\Mail\Alert;
 use App\Modules\Monitoring\Models\Heartbeat;
+use GuzzleHttp\Exception\ServerException;
+use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\Events\Looping;
@@ -43,6 +46,20 @@ class AlertsTest extends TestCase
         report($error());
 
         Mail::assertSent(Alert::class, 2);
+    }
+
+    public function test_a_failed_heartbeat_ping_only_reaches_the_log(): void
+    {
+        config(['monitoring.heartbeat_url' => 'https://heartbeats.laravel.com/abc/ping']);
+        Mail::fake();
+
+        report($this->serverError('https://heartbeats.laravel.com/abc/ping'));
+
+        Mail::assertNothingOutgoing();
+
+        report($this->serverError('https://api.example.com/orders'));
+
+        Mail::assertSent(Alert::class, 1);
     }
 
     public function test_without_an_address_the_alert_only_reaches_the_log(): void
@@ -159,5 +176,12 @@ class AlertsTest extends TestCase
     private function queueMail(): void
     {
         Mail::to('kasia@example.com')->send(new ContactMessageReceived('Anna Nowak', 'ania@example.com', null, 'Dzień dobry'));
+    }
+
+    private function serverError(string $url): ServerException
+    {
+        $request = new Request('GET', $url);
+
+        return new ServerException('Server error: `GET '.$url.'` resulted in a `500 Internal Server Error` response', $request, new Response(500));
     }
 }
