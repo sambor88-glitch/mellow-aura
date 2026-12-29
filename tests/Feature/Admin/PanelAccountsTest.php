@@ -54,7 +54,7 @@ class PanelAccountsTest extends TestCase
         Mail::fake();
         $this->patch('/panel/zamowienia/'.$order->number.'/status', ['status' => 'completed'])->assertRedirect();
 
-        foreach (['/panel/produkty', '/panel/ustawienia', '/panel/konta', '/panel/odstapienia', '/panel/reklamacje', '/panel/niewyslane-maile', '/panel/tresci', '/panel/prezenty'] as $screen) {
+        foreach (['/panel/produkty', '/panel/ustawienia', '/panel/konta', '/panel/odstapienia', '/panel/reklamacje', '/panel/limit-sprzedazy', '/panel/niewyslane-maile', '/panel/tresci', '/panel/prezenty'] as $screen) {
             $this->get($screen)->assertForbidden();
         }
         $this->post('/panel/konta', ['name' => 'Ktoś', 'email' => 'ktos@example.com', 'role' => 'owner'])->assertForbidden();

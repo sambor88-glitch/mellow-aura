@@ -2,6 +2,7 @@
 <x-admin::layout title="Na dziś" :lead="ucfirst($today).'. '.(auth()->user()->isOwner() ? 'Co wysłać, na co odpisać i co nie wyszło. Reszta panelu jest w menu.' : 'Zamówienia do spakowania i wysłania, z napisami do wbicia i certyfikatami do druku.')">
     @can('manage-shop')
         @includeIf('monitoring::admin.dashboard-notice')
+        @includeIf('sales-limit::admin.dashboard-notice')
     @endcan
 
     {{-- On a phone the counters are rows of one card, the number at the right edge, so five of them never wrap into
