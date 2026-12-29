@@ -9,11 +9,11 @@ use App\Modules\Checkout\Models\Order;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Kasia saw a bank transfer on her account and marks the order as paid in the panel (MA-216). No gateway
- * confirms a bank transfer, so this is the only way such an order gets paid. Only a pending bank transfer counts;
+ * Kasia saw a bank transfer or a BLIK to her phone (MA-359) on her account and marks the order as paid in the panel
+ * (MA-216). No gateway confirms either, so this is the only way such an order gets paid. Only a pending one counts;
  * a second click, or an order paid in the meantime, changes nothing.
  */
-class ConfirmBankTransfer
+class ConfirmManualPayment
 {
     public function __construct(private MarkOrderPaid $markOrderPaid) {}
 
@@ -23,11 +23,11 @@ class ConfirmBankTransfer
         return DB::transaction(function () use ($order, $user) {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
-            if ($order->payment_method !== PaymentMethod::BankTransfer || $order->payment_status !== PaymentStatus::Pending) {
+            if (! $order->payment_method->isManual() || $order->payment_status !== PaymentStatus::Pending) {
                 return false;
             }
 
-            $order = ($this->markOrderPaid)($order, 'transfer-'.now()->format('Y-m-d'));
+            $order = ($this->markOrderPaid)($order, ($order->payment_method === PaymentMethod::PhoneTransfer ? 'blik-phone-' : 'transfer-').now()->format('Y-m-d'));
             $order->update(['payment_confirmed_by' => $user->name]);
 
             return true;

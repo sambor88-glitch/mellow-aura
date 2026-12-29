@@ -6,5 +6,6 @@ return [
     'online_transfer' => ['Przelewy24', 'Przelew online z 380 banków'],
     'card' => ['Karta', 'Visa, Mastercard'],
     'bank_transfer' => ['Przelew tradycyjny', 'Wysyłka po zaksięgowaniu'],
+    'blik_phone' => ['BLIK na telefon', 'Na mój numer, z aplikacji banku'],
     'voucher' => ['Mam voucher', 'Kod z vouchera na ten warsztat'],
 ];

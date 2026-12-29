@@ -4,9 +4,8 @@ namespace App\Modules\Checkout\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Checkout\Actions\ChangeOrderStatus;
-use App\Modules\Checkout\Actions\ConfirmBankTransfer;
+use App\Modules\Checkout\Actions\ConfirmManualPayment;
 use App\Modules\Checkout\Enums\OrderStatus;
-use App\Modules\Checkout\Enums\PaymentMethod;
 use App\Modules\Checkout\Enums\PaymentStatus;
 use App\Modules\Checkout\Http\Requests\Admin\ChangeOrderStatusRequest;
 use App\Modules\Checkout\Models\Order;
@@ -94,10 +93,10 @@ class OrderController extends Controller
         });
     }
 
-    /** „Wpłata doszła” on an order paid by bank transfer (MA-216). Any other way to pay is confirmed by its gateway. */
-    public function paid(Request $request, Order $order, ConfirmBankTransfer $confirm): RedirectResponse
+    /** „Wpłata doszła” on an order paid by bank transfer or BLIK to phone (MA-216, MA-359). Any other way to pay is confirmed by its gateway. */
+    public function paid(Request $request, Order $order, ConfirmManualPayment $confirm): RedirectResponse
     {
-        abort_unless($order->payment_method === PaymentMethod::BankTransfer && $order->payment_status !== PaymentStatus::Failed, 403);
+        abort_unless($order->payment_method->isManual() && $order->payment_status !== PaymentStatus::Failed, 403);
 
         return to_route('admin.orders.show', $order)->with('panel_status', $confirm($order, $request->user())
             ? 'Opłacone — klient dostanie maila z potwierdzeniem.'

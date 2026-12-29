@@ -12,6 +12,7 @@ use App\Modules\Checkout\Support\OrderTax;
 use App\Modules\Gifts\Actions\HoldVoucherBalance;
 use App\Modules\Gifts\Exceptions\BalanceNotAccepted;
 use App\Modules\Localization\Support\Locales;
+use App\Modules\Settings\Settings;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,15 @@ use Illuminate\Support\Facades\DB;
  */
 class PlaceOrder
 {
-    public function __construct(private OrderTax $tax, private HoldVoucherBalance $holdVoucherBalance, private AnalyticsClient $analytics) {}
+    /** Days to pay by BLIK to phone or bank transfer when the panel says nothing (payment_due_days). */
+    public const DUE_DAYS = 3;
+
+    public function __construct(
+        private OrderTax $tax,
+        private HoldVoucherBalance $holdVoucherBalance,
+        private AnalyticsClient $analytics,
+        private Settings $settings,
+    ) {}
 
     /**
      * @param  Collection<string, CartLine>  $lines
@@ -63,6 +72,10 @@ class PlaceOrder
                 'locale' => Locales::current(),
                 'payment_method' => $data['payment_method'],
                 'payment_status' => PaymentStatus::Pending,
+                // Kasia waits this long for money nobody confirms online; a workshop sets its own, shorter time.
+                'payment_due_at' => PaymentMethod::from($data['payment_method'])->isManual()
+                    ? ($data['payment_due_at'] ?? now()->addDays((int) ($this->settings->get('payment_due_days') ?: self::DUE_DAYS)))
+                    : null,
                 'note' => $data['note'] ?? null,
                 'gift_message' => $data['gift_message'] ?? null,
                 'invoice_nip' => $data['invoice_nip'] ?? null,

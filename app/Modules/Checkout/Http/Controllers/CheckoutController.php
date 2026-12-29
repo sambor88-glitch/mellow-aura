@@ -255,7 +255,7 @@ class CheckoutController extends Controller
         }
 
         $paid = $order->payment_status === PaymentStatus::Paid;
-        $byTransfer = $order->payment_method === PaymentMethod::BankTransfer;
+        $byTransfer = $order->payment_method->isManual();
         $analytics = $own ? $request->session()->get('checkout.analytics') : null;
 
         return response()->view('checkout::confirmation', [
@@ -328,7 +328,7 @@ class CheckoutController extends Controller
         // The first try may have gone through meanwhile; then no second one is started.
         $order = $settle($order);
 
-        if ($order->payment_status === PaymentStatus::Paid || $order->payment_method === PaymentMethod::BankTransfer) {
+        if ($order->payment_status === PaymentStatus::Paid || $order->payment_method->isManual()) {
             return redirect()->to($order->confirmationUrl());
         }
 
@@ -368,7 +368,7 @@ class CheckoutController extends Controller
      */
     private function clearCartOnce(Request $request, Cart $cart, Order $order): void
     {
-        if ($order->payment_status !== PaymentStatus::Paid && $order->payment_method !== PaymentMethod::BankTransfer) {
+        if ($order->payment_status !== PaymentStatus::Paid && ! $order->payment_method->isManual()) {
             return;
         }
 

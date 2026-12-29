@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Gives voucher money back from orders nobody paid for (MA-211), so a closed tab never locks a gift card for good.
- * An online payment has HOLD_MINUTES; a bank transfer takes days, so it has HOLD_TRANSFER_DAYS. A payment that comes
+ * An online payment has HOLD_MINUTES; a bank transfer or a BLIK to phone waits for days, so it has HOLD_TRANSFER_DAYS. A payment that comes
  * later still counts: CaptureVoucherBalance takes the money again if the voucher has it.
  */
 class ReleaseVoucherHolds
@@ -30,8 +30,8 @@ class ReleaseVoucherHolds
             ->where('payment_status', '!=', PaymentStatus::Paid)
             ->whereHas('voucherRedemptions', fn (Builder $redemption) => $redemption->where('status', RedemptionStatus::Held))
             ->where(fn (Builder $stale) => $stale
-                ->where(fn (Builder $online) => $online->where('payment_method', '!=', PaymentMethod::BankTransfer)->where('created_at', '<', now()->subMinutes(self::HOLD_MINUTES)))
-                ->orWhere(fn (Builder $transfer) => $transfer->where('payment_method', PaymentMethod::BankTransfer)->where('created_at', '<', now()->subDays(self::HOLD_TRANSFER_DAYS))))
+                ->where(fn (Builder $online) => $online->whereNotIn('payment_method', PaymentMethod::manual())->where('created_at', '<', now()->subMinutes(self::HOLD_MINUTES)))
+                ->orWhere(fn (Builder $transfer) => $transfer->whereIn('payment_method', PaymentMethod::manual())->where('created_at', '<', now()->subDays(self::HOLD_TRANSFER_DAYS))))
             ->get();
 
         return $orders->filter(fn (Order $order) => $this->restore->abandoned($order) > 0)->count();

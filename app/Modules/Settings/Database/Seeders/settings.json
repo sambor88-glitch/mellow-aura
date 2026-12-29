@@ -134,6 +134,14 @@
         "value": null
     },
     {
+        "key": "blik_phone",
+        "value": null
+    },
+    {
+        "key": "payment_due_days",
+        "value": "3"
+    },
+    {
         "key": "company_vat_note",
         "value": null
     },

@@ -139,6 +139,10 @@
                              :value="old('company_regon', $company['company_regon'])" />
             <x-shared::field name="company_bank_account" id="firma-rachunek" bag="firma" label="Numer rachunku do przelewów" inputmode="numeric"
                              :value="old('company_bank_account', $company['company_bank_account'])" placeholder="26 cyfr" />
+            <x-shared::field name="blik_phone" id="firma-blik" type="tel" bag="firma" label="Numer do BLIK-a na telefon" inputmode="tel"
+                             :value="old('blik_phone', $company['blik_phone'])" hint="Klient zobaczy go po zamówieniu. Puste pole chowa BLIK w kasie" />
+            <x-shared::field name="payment_due_days" id="firma-termin" bag="firma" label="Ile dni czekasz na wpłatę" inputmode="numeric"
+                             :value="old('payment_due_days', $company['payment_due_days'])" placeholder="3" hint="Potem zamówienie wygasa, a sztuki wracają do sklepu" />
             <x-shared::field name="company_address" id="firma-adres" bag="firma" label="Adres firmy i do doręczeń"
                              :value="old('company_address', $company['company_address'])" hint="Ten z CEIDG, np. wirtualnego biura — pokaże się publicznie" />
             <x-shared::field name="return_address" id="firma-zwroty" bag="firma" label="Adres do zwrotów albo Paczkomat"

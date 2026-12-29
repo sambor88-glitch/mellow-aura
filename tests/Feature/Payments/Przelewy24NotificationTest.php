@@ -38,7 +38,7 @@ class Przelewy24NotificationTest extends TestCase
 
         Mail::fake();
         $this->withoutVite();
-        config(['services.przelewy24' => ['merchant_id' => '11111', 'pos_id' => '22222', 'crc' => 'crc-key', 'api_key' => 'api-key', 'sandbox' => true]]);
+        config(['services.przelewy24' => ['enabled' => true, 'merchant_id' => '11111', 'pos_id' => '22222', 'crc' => 'crc-key', 'api_key' => 'api-key', 'sandbox' => true]]);
         Setting::create(['key' => 'shipping_methods', 'value' => [
             ['code' => 'parcel_locker', 'label' => 'InPost Paczkomat', 'price_gross' => 1600],
         ]]);

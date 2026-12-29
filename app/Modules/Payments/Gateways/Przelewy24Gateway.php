@@ -46,7 +46,7 @@ class Przelewy24Gateway implements PaymentGateway
 
     public function start(Order $order, ?string $blikCode): StartedPayment
     {
-        if ($order->payment_method === PaymentMethod::BankTransfer) {
+        if ($order->payment_method->isManual()) {
             OrderPlaced::dispatch($order);
 
             return StartedPayment::done();
