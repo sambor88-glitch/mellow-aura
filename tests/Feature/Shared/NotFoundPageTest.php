@@ -71,6 +71,19 @@ class NotFoundPageTest extends TestCase
         $this->put('/sklep')->assertStatus(405);
     }
 
+    public function test_a_post_without_a_csrf_token_to_an_unknown_address_stays_a_404(): void
+    {
+        // Laravel skips the CSRF check in tests (runningUnitTests() reads the 'testing' environment), so the test above
+        // passes whether the missing page has the check or not. Outside 'testing' the check runs, as on Forge (MA-362).
+        $this->app['env'] = 'local';
+
+        // No Sec-Fetch-Site header and no token: a form posted from another site, a bot, curl.
+        $this->post('/nie-ma-takiej-strony')->assertNotFound()->assertSee('Tej strony tu nie ma');
+        $this->delete('/panel/nie-ma-takiej')->assertNotFound();
+        // The check really runs here: a known address still turns the same request away.
+        $this->post('/koszyk')->assertStatus(419);
+    }
+
     public function test_a_request_for_json_still_gets_json(): void
     {
         $this->getJson('/nie-ma-takiej-strony')->assertNotFound()->assertJsonStructure(['message']);
