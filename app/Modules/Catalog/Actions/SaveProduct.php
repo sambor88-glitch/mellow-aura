@@ -88,7 +88,7 @@ class SaveProduct
 
                 if ($variant !== null) {
                     // Back on show counts as back on the shelf: a hidden size takes no sign-ups, but may have kept old ones.
-                    $wasOffShelf = $variant->stock === 0 || $variant->is_hidden;
+                    $wasOffShelf = ! $variant->isInStock() || $variant->is_hidden;
                     $variant->update($values);
 
                     if ($wasOffShelf && $variant->isInStock() && ! $variant->is_hidden) {

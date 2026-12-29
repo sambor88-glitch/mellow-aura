@@ -30,6 +30,7 @@
             'price_eur' => ($eur = $variant->price('EUR')) === null ? '' : Money::input($eur),
             'compare_at_eur' => ($eurBefore = $variant->compareAtPrice('EUR')) === null ? '' : Money::input($eurBefore),
             'stock' => $variant->stock,
+            'reserved' => $variant->reserved,
             'sent_by_post' => $variant->sent_by_post,
             'voucher_seats' => $variant->voucher_seats,
             'media_id' => $variant->media_id,

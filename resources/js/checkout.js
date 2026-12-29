@@ -122,7 +122,7 @@ const splitVouchers = (vouchers, total) => {
     }));
 };
 
-export default ({ accepted, deviations, payment, blikCode, shipping, locker, lockerMap, subtotal, vouchers = [], freeFrom, prices, texts, fieldTexts }) => ({
+export default ({ accepted, deviations, payment, manual = [], blikCode, shipping, locker, lockerMap, subtotal, vouchers = [], freeFrom, prices, texts, fieldTexts }) => ({
     accepted,
     // A product with a feature nobody would expect has its own checkbox, keyed by the cart line.
     deviations: { ...deviations },
@@ -196,6 +196,18 @@ export default ({ accepted, deviations, payment, blikCode, shipping, locker, loc
         }
     },
 
+    // BLIK to phone or a bank transfer: she orders now and sends the money next, so the button says so (MA-359).
+    get payLater() {
+        return this.due > 0 && manual.includes(this.payment);
+    },
+
+    // A sentence about paying, or the one about ordering when the money goes later.
+    say(key, amount = '') {
+        const later = `${key}_manual`;
+
+        return say(texts, this.payLater && later in texts ? later : key, amount);
+    },
+
     // The code is typed here only with BLIK Level 0; without it, on Przelewy24's page. Not at all when vouchers pay.
     get needsBlikCode() {
         return blikCode && this.due > 0 && this.payment === 'blik' && this.blik.length !== 6;
@@ -217,11 +229,11 @@ export default ({ accepted, deviations, payment, blikCode, shipping, locker, loc
     // What the pay button says: the amount, or what is still missing, in the order of the screen.
     get label() {
         if (this.submitting) {
-            return say(texts, 'paying');
+            return this.say('paying');
         }
 
         if (this.needsLocker) {
-            return say(texts, 'locker_missing');
+            return this.say('locker_missing');
         }
 
         if (!this.deviationsAccepted) {
@@ -229,14 +241,14 @@ export default ({ accepted, deviations, payment, blikCode, shipping, locker, loc
         }
 
         if (!this.accepted) {
-            return say(texts, 'terms_missing');
+            return this.say('terms_missing');
         }
 
         if (this.needsBlikCode) {
             return say(texts, 'blik_missing');
         }
 
-        return this.due === 0 && this.vouchersPaid > 0 ? say(texts, 'pay_voucher') : say(texts, 'pay', this.$store.cart.format(this.due));
+        return this.due === 0 && this.vouchersPaid > 0 ? say(texts, 'pay_voucher') : this.say('pay', this.$store.cart.format(this.due));
     },
 
     init() {
@@ -318,13 +330,13 @@ export default ({ accepted, deviations, payment, blikCode, shipping, locker, loc
         }
 
         if (!this.deviationsAccepted) {
-            stop(this.$el.querySelector('[data-deviation]:not(:checked)'), say(texts, 'deviation_short'));
+            stop(this.$el.querySelector('[data-deviation]:not(:checked)'), this.say('deviation_short'));
 
             return;
         }
 
         if (!this.accepted) {
-            stop(this.$refs.terms, say(texts, 'terms_short'));
+            stop(this.$refs.terms, this.say('terms_short'));
 
             return;
         }

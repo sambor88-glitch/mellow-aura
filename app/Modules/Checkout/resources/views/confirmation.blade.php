@@ -1,6 +1,8 @@
 @use('App\Modules\Shared\Support\DispatchTime')
+@use('App\Modules\Checkout\Enums\PaymentMethod')
 @inject('settings', 'App\Modules\Settings\Settings')
 @php
+    $byPhone = $order->payment_method === PaymentMethod::PhoneTransfer;
     $t = fn (string $key, array $replace = []) => __('checkout::checkout.'.$key, $replace);
     // The order number stands out and can be selected in one tap.
     $withNumber = fn (string $key) => str_replace(':number', '<strong class="font-medium select-all">'.e($order->number).'</strong>', e($t($key)));
@@ -24,12 +26,14 @@
                 </svg>
             @endif
             <h1 class="mb-5 animate-[auraBlurIn_1.2s_var(--ease-clay)_.6s_both] font-serif text-[length:clamp(52px,8vw,120px)] leading-[.92] font-light tracking-[-0.03em] text-balance">
-                {{ $t(match (true) { ! $paid && $byTransfer => 'thanks_waiting', ! $paid => 'thanks_confirming', $parcel => 'thanks_packing', default => 'thanks' }) }}
+                {{ $t(match (true) { $expired => 'expired_title', ! $paid && $byPhone => 'thanks_waiting_blik', ! $paid && $byTransfer => 'thanks_waiting', ! $paid => 'thanks_confirming', $parcel => 'thanks_packing', default => 'thanks' }) }}
             </h1>
             <p class="mx-auto mb-8 max-w-[48ch] text-[17px] leading-[1.7] text-lead">
-                @if (! $paid && $byTransfer)
+                @if ($expired)
+                    {!! $withNumber('expired_text') !!}
+                @elseif (! $paid && $byTransfer)
                     {{-- The money is not in yet, so the page must not say „opłacone”. --}}
-                    {!! $withNumber('waiting_text') !!}
+                    {!! $withNumber($byPhone ? 'waiting_blik_text' : 'waiting_text') !!}
                 @elseif (! $paid)
                     {{-- Back from Przelewy24's page before its notification: no transfer to make, only a moment to wait. --}}
                     {!! $withNumber('confirming_text') !!}
@@ -68,9 +72,10 @@
                     {{ $t('shortage') }}
                 </p>
             @endif
-            @if (! $paid && $byTransfer)
+            @if (! $paid && $byTransfer && ! $expired)
                 @include('checkout::transfer-details', ['order' => $order])
             @endif
+            @unless ($expired)
             <div class="glass mb-6 inline-flex min-w-[min(380px,100%)] flex-col gap-3.5 rounded-[24px] px-[30px] py-[26px] text-left">
                 <div class="flex justify-between gap-[30px] text-[14.5px]"><span class="text-label">{{ $t($paid ? 'paid' : 'to_pay') }}</span><span>{{ $order->money($paid ? $order->total_gross : $order->amountDue()) }}</span></div>
                 @if ($order->vouchers_gross > 0)
@@ -89,7 +94,11 @@
                 @endif
             </div>
             <p class="mb-8 text-[13.5px] text-muted">{{ $t('spam') }}</p>
-            <x-shared::button href="{{ route('home') }}">{{ $t('home') }} <span aria-hidden="true">→</span></x-shared::button>
+            @endunless
+            @if ($expired)
+                <x-shared::button href="{{ route('shop.index') }}" class="mr-2 mb-3">{{ $t('empty_cta') }}</x-shared::button>
+            @endif
+            <x-shared::button href="{{ route('home') }}" :variant="$expired ? 'secondary' : 'primary'">{{ $t('home') }} <span aria-hidden="true">→</span></x-shared::button>
         </div>
     </div>
     </div>

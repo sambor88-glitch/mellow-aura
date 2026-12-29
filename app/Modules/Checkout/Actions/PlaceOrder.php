@@ -3,6 +3,8 @@
 namespace App\Modules\Checkout\Actions;
 
 use App\Modules\Cart\CartLine;
+use App\Modules\Catalog\Actions\ReserveStock;
+use App\Modules\Catalog\Exceptions\OutOfStock;
 use App\Modules\Checkout\Enums\OrderStatus;
 use App\Modules\Checkout\Enums\PaymentMethod;
 use App\Modules\Checkout\Enums\PaymentStatus;
@@ -20,7 +22,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Saves the order with copies of what the customer saw — names, variant labels, prices, the text
  * for the mug and the features accepted with their own checkbox — so later changes in the shop never rewrite it. Each cart line says which items it becomes.
- * Stock is not touched here: it comes off only when the payment is confirmed.
+ * Stock is not touched here: it comes off only when the payment is confirmed. An order Kasia confirms herself waits for
+ * days, so its pieces are put aside until payment_due_at (MA-359); when one is gone, nothing is saved.
  * Amount vouchers pay first, from their balance (MA-211): the money is held in the same transaction, the order keeps
  * how much they paid, and an order they pay in full needs no other way to pay.
  * With the customer's yes to statistics the order also keeps Google Analytics' id of her browser and the items
@@ -36,7 +39,15 @@ class PlaceOrder
         private HoldVoucherBalance $holdVoucherBalance,
         private AnalyticsClient $analytics,
         private Settings $settings,
+        private ReserveStock $reserveStock,
+        private ReleaseOrderStock $releaseStock,
     ) {}
+
+    /** How many days an order waits for a BLIK to phone or a bank transfer. */
+    public static function dueDays(Settings $settings): int
+    {
+        return (int) ($settings->get('payment_due_days') ?: self::DUE_DAYS);
+    }
 
     /**
      * @param  Collection<string, CartLine>  $lines
@@ -44,6 +55,7 @@ class PlaceOrder
      * @param  list<string>  $voucherCodes  amount vouchers to pay with, in the order typed
      *
      * @throws BalanceNotAccepted
+     * @throws OutOfStock
      */
     public function __invoke(Collection $lines, array $data, int $shippingGross, array $voucherCodes = []): Order
     {
@@ -74,7 +86,7 @@ class PlaceOrder
                 'payment_status' => PaymentStatus::Pending,
                 // Kasia waits this long for money nobody confirms online; a workshop sets its own, shorter time.
                 'payment_due_at' => PaymentMethod::from($data['payment_method'])->isManual()
-                    ? ($data['payment_due_at'] ?? now()->addDays((int) ($this->settings->get('payment_due_days') ?: self::DUE_DAYS)))
+                    ? ($data['payment_due_at'] ?? now()->addDays(self::dueDays($this->settings)))
                     : null,
                 'note' => $data['note'] ?? null,
                 'gift_message' => $data['gift_message'] ?? null,
@@ -120,13 +132,24 @@ class PlaceOrder
                 }
             }
 
+            // Before the vouchers, like MarkOrderPaid: variants are always locked ahead of them.
+            if ($order->payment_method->isManual() && ($pieces = $order->shelfPieces())->isNotEmpty()) {
+                $pieces->each(fn (int $quantity, int $variantId) => ($this->reserveStock)($variantId, $quantity));
+                $order->update(['stock_reserved' => true]);
+            }
+
             $vouchersGross = ($this->holdVoucherBalance)($order, $voucherCodes);
 
             if ($vouchersGross > 0) {
                 $order->update([
                     'vouchers_gross' => $vouchersGross,
-                    'payment_method' => $vouchersGross === $order->total_gross ? PaymentMethod::Voucher : $order->payment_method,
                 ]);
+
+                // Nothing left to wait for: the order is paid at once, so it holds no pieces and has no deadline.
+                if ($order->amountDue() === 0) {
+                    ($this->releaseStock)($order);
+                    $order->update(['payment_method' => PaymentMethod::Voucher, 'payment_due_at' => null]);
+                }
             }
 
             return $order;

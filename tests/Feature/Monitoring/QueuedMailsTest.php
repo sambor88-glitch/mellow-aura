@@ -7,6 +7,7 @@ use App\Modules\Checkout\Mail\NewOrderReceived;
 use App\Modules\Checkout\Mail\NewWithdrawalReceived;
 use App\Modules\Checkout\Mail\OrderAwaitingPayment;
 use App\Modules\Checkout\Mail\OrderConfirmed;
+use App\Modules\Checkout\Mail\OrderExpired;
 use App\Modules\Checkout\Mail\OrderUnavailable;
 use App\Modules\Checkout\Mail\WithdrawalConfirmed;
 use App\Modules\Content\Mail\ContactMessageReceived;
@@ -42,7 +43,7 @@ class QueuedMailsTest extends TestCase
 
     public function test_mails_to_customers_and_to_kasia_go_through_the_queue_and_the_complaint_answer_goes_at_once(): void
     {
-        foreach ([OrderAwaitingPayment::class, OrderConfirmed::class, OrderUnavailable::class, NewOrderReceived::class, WithdrawalConfirmed::class, NewWithdrawalReceived::class, VouchersIssued::class, ContactMessageReceived::class] as $mail) {
+        foreach ([OrderAwaitingPayment::class, OrderConfirmed::class, OrderExpired::class, OrderUnavailable::class, NewOrderReceived::class, WithdrawalConfirmed::class, NewWithdrawalReceived::class, VouchersIssued::class, ContactMessageReceived::class] as $mail) {
             $this->assertTrue(is_subclass_of($mail, QueuedMail::class), $mail);
         }
 

@@ -17,6 +17,7 @@
     // The gift message (MA-342). Worked out up here: a one-line PHP directive further down would pair with a later block's end.
     $giftMax = PlaceOrderRequest::GIFT_MESSAGE_MAX;
     $giftError = $errors->first('gift_message');
+    $payLater = (bool) PaymentMethod::tryFrom((string) $selectedPayment)?->isManual();
     $radio = 'group flex cursor-pointer items-center gap-3.5 rounded-[20px] border border-line bg-cream/60 px-[18px] transition-[border-color,background-color,transform] duration-300 hover:-translate-y-0.5 hover:border-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-navy';
 @endphp
 
@@ -30,6 +31,16 @@
                 <h1 class="mb-4 font-serif text-[length:clamp(44px,6vw,88px)] leading-[.96] font-light tracking-[-0.02em]">{{ $t('empty_title') }}</h1>
                 <p class="mx-auto mb-8 max-w-[46ch] text-[17px] leading-[1.7] text-lead">{{ $t('empty_text') }}</p>
                 <x-shared::button href="{{ route('shop.index') }}">{{ $t('empty_cta') }}</x-shared::button>
+            </div>
+        @elseif ($paymentMethods->isEmpty())
+            {{-- Nothing to pay with yet, in euro or without Kasia's number and account (MA-359): no form to fill in for nothing, only the way to Kasia. --}}
+            <div class="py-16 text-center">
+                <h1 class="mb-4 font-serif text-[length:clamp(40px,5.4vw,76px)] leading-[.98] font-light tracking-[-0.02em] text-balance">{{ $t('closed_title') }}</h1>
+                <p class="mx-auto mb-8 max-w-[50ch] text-[17px] leading-[1.7] text-lead">{{ $t('closed_text') }}</p>
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <x-shared::button href="{{ filled($settings->get('contact_email')) ? 'mailto:'.$settings->get('contact_email') : route('content.contact') }}">{{ $t('closed_cta') }}</x-shared::button>
+                    <x-shared::button href="{{ route('shop.index') }}" variant="secondary">{{ $t('empty_cta') }}</x-shared::button>
+                </div>
             </div>
         @else
             <p class="eyebrow mb-[18px]">{!! $t('eyebrow') !!}</p>
@@ -191,6 +202,10 @@
                                 </label>
                             @endforeach
                         </div>
+                        @if ($paymentMethods->contains(fn (PaymentMethod $method) => $method->isManual()))
+                            {{-- With BLIK to phone and a transfer the money goes after the order (MA-359). --}}
+                            <p x-show="payLater" @if (! $payLater) x-cloak @endif class="mt-3 text-[13px] leading-[1.6] text-label">{{ $t('pay_later', ['days' => trans_choice('checkout::checkout.days', $dueDays)]) }}</p>
+                        @endif
                         @error('payment_method')
                             <p class="mt-2 text-[13px] text-error">{{ $message }}</p>
                         @enderror
@@ -329,11 +344,14 @@
 
                         {{-- The button breathes once the form is ready (mellowaura-design, „Kod BLIK”). --}}
                         <x-shared::button variant="pay" x-bind:class="ready ? 'animate-[auraRing_1.8s_ease-in-out_infinite]' : 'bg-label!'" class="mt-5">
-                            <span x-text="label">{{ $t('pay', ['amount' => $money($subtotal + $shippingGross - $vouchers->sum('amount'))]) }}</span>
+                            <span x-text="label">{{ $t($payLater ? 'pay_manual' : 'pay', ['amount' => $money($subtotal + $shippingGross - $vouchers->sum('amount'))]) }}</span>
                         </x-shared::button>
+                        {{-- Only an operator brings its badges and the wallets. --}}
+                        @if (PaymentMethod::online())
                         <div class="mt-3.5 flex flex-wrap justify-center gap-3 text-[11.5px] tracking-[0.08em] text-label uppercase">
                             {!! collect(config('services.przelewy24.wallets') ? __('checkout::checkout.wallet_badges') : [])->merge($t('badges'))->map(fn (string $badge) => '<span>'.e($badge).'</span>')->join('<span>&middot;</span>') !!}
                         </div>
+                        @endif
                         @if ($packing)
                             <p class="mt-3 text-center text-[12px] leading-[1.5] text-hint">{{ $packing }}</p>
                         @endif

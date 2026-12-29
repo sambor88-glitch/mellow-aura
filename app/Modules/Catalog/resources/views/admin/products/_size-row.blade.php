@@ -51,6 +51,10 @@
         <span class="size-more"></span>
     @endif
 
+    @if (($row['reserved'] ?? 0) > 0)
+        {{-- Still on the shelf, but ordered and waiting for the money (MA-359). --}}
+        <p class="size-wide text-[12px] text-label">Z tego odłożone: {{ $row['reserved'] }} szt. — zamówienie czeka na wpłatę, więc w sklepie ich nie widać.</p>
+    @endif
     @if ($hidden)
         <p class="size-wide text-[12px] text-label">Ukryty w sklepie — zostaje z historią cen i zapisami „Napisz, gdy wróci”. Odznacz w ⋯, a wróci.</p>
     @endif

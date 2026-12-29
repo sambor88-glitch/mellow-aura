@@ -6,6 +6,7 @@
     $card = 'rounded-[4px] border border-line bg-cream px-[18px] py-5 md:px-[26px] md:py-7';
     $row = 'flex flex-wrap justify-between gap-x-6 gap-y-0.5';
     $address = $order->shipping_address;
+    $holdsPieces = $order->items->contains(fn ($item) => ! $item->is_made_to_order && $item->product_variant_id !== null);
     $paid = $order->payment_status === PaymentStatus::Paid;
     // „Wysłane” fits a parcel that travels; a pickup at the studio and vouchers sent as PDFs end straight away.
     $travels = $order->sendsParcel() && $order->shipping_method !== 'studio_pickup';
@@ -225,10 +226,18 @@
                     <p class="mt-3 text-[13px] text-error">{{ $message }}</p>
                 @enderror
 
-                @if (! $paid && $order->payment_method === PaymentMethod::BankTransfer && $order->payment_status === PaymentStatus::Pending && PanelAccess::allows(auth()->user(), 'admin.orders.paid'))
-                    {{-- No gateway confirms a bank transfer: Kasia marks it once the money is on her account (MA-216). --}}
+                @if (! $paid && $order->payment_method->isManual() && PanelAccess::allows(auth()->user(), 'admin.orders.paid'))
+                    {{-- No gateway confirms a bank transfer or a BLIK to phone: Kasia marks it once the money is on her account
+                         (MA-216, MA-359), also when it comes after the order expired. --}}
                     <div x-data="{ asking: false, sending: false }" x-on:pageshow.window="sending = false" class="mt-4 grid gap-2.5 border-t border-divider pt-4">
-                        <p class="text-[13px] leading-[1.55] text-label">Przelew tradycyjny — sprawdź na koncie, czy przyszło {{ $order->money($order->amountDue()) }} z numerem {{ $order->number }} w tytule.</p>
+                        @if ($order->isExpired())
+                            <p class="text-[13px] leading-[1.55] text-label">Zamknięte bez wpłaty — czas minął albo klient zamówił to samo jeszcze raz.{{ $holdsPieces ? ' Odłożone sztuki wróciły do sklepu.' : '' }} Jeśli {{ $order->money($order->amountDue()) }} z numerem {{ $order->number }} jednak przyszło, zaznacz to tutaj.{{ $holdsPieces ? ' Sztuki, które kupił już ktoś inny, oznaczę jako brakujące.' : '' }}</p>
+                        @else
+                            <p class="text-[13px] leading-[1.55] text-label">{{ $order->payment_method->label() }} — sprawdź na koncie, czy przyszło {{ $order->money($order->amountDue()) }} z numerem {{ $order->number }} w tytule.</p>
+                            @if ($order->payment_due_at)
+                                <p class="text-[13px] leading-[1.55] text-label">Czekam na wpłatę do: {{ $order->paymentDueLabel() }}. Potem zamówienie wygaśnie, a klient dostanie o tym maila{{ $order->stock_reserved ? '. Odłożone sztuki wrócą do sklepu' : '' }}.</p>
+                            @endif
+                        @endif
                         <button type="button" x-show="! asking" x-on:click="asking = true" class="w-full rounded-full bg-ink p-3 text-[13.5px] text-linen transition duration-300 hover:bg-rose hover:text-ink active:scale-[.97]">Wpłata doszła</button>
                         <form method="post" action="{{ route('admin.orders.paid', $order) }}" x-show="asking" x-cloak x-on:submit="sending = true" class="flex flex-wrap items-center gap-2.5">
                             @csrf
@@ -239,9 +248,11 @@
                         </form>
                     </div>
                 @elseif (! $paid)
-                    <p class="mt-3 text-[13px] leading-[1.55] text-label">{{ $order->payment_method === PaymentMethod::BankTransfer && $order->payment_status === PaymentStatus::Pending
-                        ? 'Czeka na przelew. Wpłatę zaznacza właścicielka, gdy pieniądze dojdą na konto.'
-                        : 'Status zmienisz, gdy zamówienie będzie opłacone.' }}</p>
+                    <p class="mt-3 text-[13px] leading-[1.55] text-label">{{ match (true) {
+                        $order->isExpired() => 'Zamknięte bez wpłaty. Jeśli pieniądze jednak doszły, wpłatę zaznacza właścicielka.',
+                        $order->payment_method->isManual() => ($order->payment_method === PaymentMethod::PhoneTransfer ? 'Czeka na BLIK-a na telefon' : 'Czeka na przelew').($order->payment_due_at ? ' do: '.$order->paymentDueLabel() : '').'. Wpłatę zaznacza właścicielka, gdy pieniądze dojdą na konto.',
+                        default => 'Status zmienisz, gdy zamówienie będzie opłacone.',
+                    } }}</p>
                 @else
                     {{-- One tap per change: after the first submit every status button waits for the page to come back (MA-223). --}}
                     <div x-data="{ sending: false }" x-on:submit="sending = true" x-on:pageshow.window="sending = false" class="mt-4 grid gap-3 border-t border-divider pt-4">
@@ -347,7 +358,10 @@
                         <div class="{{ $row }}"><dt class="text-label">Dopłata</dt><dd class="tabular-nums">{{ $order->amountDue() > 0 ? $order->money($order->amountDue()) : 'bez dopłaty' }}</dd></div>
                     @endif
                     <div class="{{ $row }}"><dt class="text-label">Metoda</dt><dd>{{ $order->payment_method->label() }}</dd></div>
-                    <div class="{{ $row }}"><dt class="text-label">Status</dt><dd>{{ $order->payment_status->label() }}</dd></div>
+                    <div class="{{ $row }}"><dt class="text-label">Status</dt><dd>{{ $order->paymentLabel() }}</dd></div>
+                    @if ($order->payment_due_at && $order->payment_status === PaymentStatus::Pending)
+                        <div class="{{ $row }}"><dt class="text-label">Czekam do</dt><dd class="tabular-nums">{{ $order->payment_due_at->format('j.m.Y, H:i') }}</dd></div>
+                    @endif
                     @if ($order->paid_at)
                         <div class="{{ $row }}"><dt class="text-label">Opłacone</dt><dd class="tabular-nums">{{ $order->paid_at->format('j.m.Y, H:i') }}</dd></div>
                     @endif

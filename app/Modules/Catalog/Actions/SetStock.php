@@ -18,7 +18,7 @@ class SetStock
     {
         $back = DB::transaction(function () use ($variant, $stock) {
             $variant = ProductVariant::query()->lockForUpdate()->findOrFail($variant->id);
-            $wasOffShelf = $variant->stock === 0;
+            $wasOffShelf = ! $variant->isInStock();
             $variant->update(['stock' => $stock]);
 
             return $wasOffShelf && $variant->isInStock() && ! $variant->is_hidden;

@@ -8,6 +8,11 @@ return [
         'intro' => 'Zamówienie {numer} czeka na płatność.',
         'outro' => 'Masz pytanie o zamówienie? Odpisz na tego maila — trafi prosto do mnie.',
     ],
+    'order_expired' => [
+        'subject' => 'Zamówienie {numer} wygasło',
+        'intro' => 'Nie widzę wpłaty za zamówienie {numer}, a czas na nią minął, więc je zamknęłam. Nic teraz nie płać.',
+        'outro' => 'Pieniądze już wyszły? Odpisz na tego maila — znajdę wpłatę i dokończymy zamówienie.',
+    ],
     'order_confirmed' => [
         'subject' => 'Zamówienie {numer} jest opłacone',
         'intro' => 'Zamówienie {numer} jest opłacone.',

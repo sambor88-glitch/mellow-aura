@@ -2,10 +2,12 @@
 
 namespace App\Modules\Checkout\Support;
 
+use App\Modules\Checkout\Actions\PlaceOrder;
 use App\Modules\Checkout\Enums\PaymentMethod;
 use App\Modules\Checkout\Models\Order;
 use App\Modules\Checkout\Models\OrderItem;
 use App\Modules\Localization\Support\Locales;
+use App\Modules\Settings\Settings;
 
 /**
  * A made-up order, never saved, for previewing the order mails in the panel („Maile”, MA-239).
@@ -37,7 +39,10 @@ class SampleOrder
             'locker_code' => 'KRA01M',
             'shipping_gross' => 0,
             'total_gross' => $price,
-            'payment_method' => PaymentMethod::Blik,
+            // The first way to pay the shop offers now; without an operator that comes with the details to pay (MA-359).
+            'payment_method' => $method = PaymentMethod::for('PLN')[0] ?? PaymentMethod::BankTransfer,
+            'payment_due_at' => $method->isManual() ? now()->addDays(PlaceOrder::dueDays(app(Settings::class))) : null,
+            'vouchers_gross' => 0,
             'tracking_number' => '520000011395200025754311',
             'created_at' => now(),
         ])->setRelation('items', collect([$item]));

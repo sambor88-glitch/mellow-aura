@@ -209,7 +209,7 @@
                 @endif
 
                 {{-- A one-off has no "next one to order"; a lettered one-off already says so in the box above (MA-294). --}}
-                @if ($variant->stock === 1 && ! ($product->is_one_off && $product->stamp_enabled))
+                @if ($variant->available() === 1 && ! ($product->is_one_off && $product->stamp_enabled))
                     <div class="mb-5 flex items-center gap-2.5 rounded-[16px] border border-alert-line bg-alert px-4 py-3 text-[13.5px] text-alert-text">
                         <span class="size-[7px] flex-none rounded-full bg-error"></span>
                         <span>{{ __($product->is_one_off ? 'catalog::product.stock_one_off' : 'catalog::product.stock_last') }}</span>
@@ -237,7 +237,7 @@
                             <div class="glass flex items-center rounded-full">
                                 <button type="button" x-on:click="quantity = Math.max(1, quantity - 1)" aria-label="{{ __('catalog::product.fewer') }}" class="h-[50px] w-11 text-[18px] text-muted">−</button>
                                 <span x-text="quantity" aria-live="polite" class="min-w-[26px] text-center text-[15px]">1</span>
-                                <button type="button" x-on:click="quantity++" @if ($variant->stock !== null) x-bind:disabled="quantity >= {{ $variant->stock }}" @endif
+                                <button type="button" x-on:click="quantity++" @if ($variant->available() !== null) x-bind:disabled="quantity >= {{ $variant->available() }}" @endif
                                         aria-label="{{ __('catalog::product.more') }}" class="h-[50px] w-11 text-[18px] text-muted disabled:cursor-not-allowed disabled:text-line-strong">+</button>
                             </div>
                             {{-- On a phone the button takes its own full row and the heart stays beside the quantity, not alone below. --}}
