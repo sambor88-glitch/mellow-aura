@@ -37,6 +37,7 @@ class WorkshopManualPaymentTest extends TestCase
         $this->seed(SettingsSeeder::class);
         config(['services.przelewy24.enabled' => false]);
         $this->setting('blik_phone', '600 100 200');
+        $this->setting('company_bank_account', '61 1090 1014 0000 0712 1981 2874');
         $this->travelTo(CarbonImmutable::parse('2026-10-26 12:00', 'Europe/Warsaw'));
     }
 
@@ -189,6 +190,9 @@ class WorkshopManualPaymentTest extends TestCase
 
         $this->book($date, ['payment_method' => 'bank_transfer', 'vouchers' => [$voucher->code], 'expected_vouchers' => 5000]);
         $this->assertSame([BookingStatus::Released, BookingStatus::Held], WorkshopBooking::query()->orderBy('id')->pluck('status')->all());
+
+        // The replaced order is closed, so its time to pay never runs out with a mail about a missed payment.
+        $this->assertSame([PaymentStatus::Failed, PaymentStatus::Pending], Order::query()->orderBy('id')->pluck('payment_status')->all());
 
         // Someone else still finds the date full.
         $this->flushSession();

@@ -55,7 +55,7 @@
         @elseif ($paymentMethods->isEmpty() && ! $takesVouchers)
             <div class="{{ $glass }} max-w-[620px]">
                 <h2 class="mb-3 font-serif text-[30px] leading-none font-light">Na ten termin napisz do mnie</h2>
-                <p class="mb-5 text-[15px] leading-[1.65] text-lead">Warsztat jest już niedługo i przelew nie zdąży dojść. Napisz — umówimy się na wpłatę i zapiszę Cię sama.</p>
+                <p class="mb-5 text-[15px] leading-[1.65] text-lead">Za ten termin nie zapłacisz przez stronę. Napisz — umówimy się na wpłatę i zapiszę Cię sama.</p>
                 @if (session('booking_notice'))
                     <p role="alert" class="mb-5 rounded-[14px] border border-alert-line bg-alert px-3.5 py-3 text-[13.5px] text-alert-text">{{ session('booking_notice') }}</p>
                 @endif
@@ -131,7 +131,7 @@
                         <legend class="float-left mb-4 flex w-full items-baseline gap-3 font-serif text-[30px] leading-none font-light"><span aria-hidden="true" class="text-[22px] text-rose italic">ii</span>Płatność</legend>
                         <div class="clear-both grid gap-2.5">
                             @if ($paymentMethods->isEmpty())
-                                <p class="text-[15px] leading-[1.65] text-lead">Warsztat jest już niedługo i przelew nie zdąży dojść. Zapiszesz się tu voucherem, który pokrywa całość, a bez niego <a href="{{ $contactUrl }}">napisz do mnie</a> — umówimy się na wpłatę.</p>
+                                <p class="text-[15px] leading-[1.65] text-lead">Za ten termin nie zapłacisz przez stronę. Zapiszesz się tu voucherem, który pokrywa całość, a bez niego <a href="{{ $contactUrl }}">napisz do mnie</a> — umówimy się na wpłatę.</p>
                             @endif
                             @foreach ($paymentMethods as $method)
                                 <label class="{{ $radio }}">

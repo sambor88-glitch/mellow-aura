@@ -68,7 +68,7 @@ class PaymentController extends Controller
             },
             'awaited' => $awaited,
             'paymentMethods' => $methods,
-            'selectedPayment' => ($chosen !== null && $methods->contains($chosen) ? $chosen : $methods->first())->value,
+            'selectedPayment' => ($chosen !== null && $methods->contains($chosen) ? $chosen : $methods->first())?->value,
             'blikCode' => $gateway->takesBlikCode(),
         ])->header('X-Robots-Tag', self::ROBOTS);
     }

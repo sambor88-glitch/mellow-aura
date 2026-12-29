@@ -40,6 +40,7 @@ class ManualPaymentLinkTest extends TestCase
         $this->seed(SettingsSeeder::class);
         config(['services.przelewy24.enabled' => false]);
         Setting::query()->updateOrCreate(['key' => 'blik_phone'], ['value' => '600 100 200']);
+        Setting::query()->updateOrCreate(['key' => 'company_bank_account'], ['value' => '61 1090 1014 0000 0712 1981 2874']);
         $this->travelTo(CarbonImmutable::parse('2026-10-26 12:00', 'Europe/Warsaw'));
 
         $this->link = app(SendPaymentLink::class)(CustomOrderRequest::query()->create([
@@ -151,6 +152,16 @@ class ManualPaymentLinkTest extends TestCase
 
         $this->pay('blik_phone');
         $this->assertSame(3, Order::count());
+    }
+
+    public function test_without_a_number_or_an_account_the_link_asks_to_write(): void
+    {
+        Setting::query()->whereIn('key', ['blik_phone', 'company_bank_account'])->update(['value' => null]);
+
+        $this->get(route('custom-orders.payment.show', $this->link->token))
+            ->assertOk()
+            ->assertSee('Napisz do mnie w sprawie wpłaty')
+            ->assertDontSee('name="payment_method"', false);
     }
 
     private function pay(string $method, bool $terms = true): void

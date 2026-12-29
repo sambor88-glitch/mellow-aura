@@ -24,6 +24,13 @@
                 <p class="mb-5 text-[15px] leading-[1.65] text-lead">Napisz do mnie albo odpisz na maila z linkiem — wyślę nowy.</p>
                 <a href="{{ route('content.contact', ['temat' => 'Zamówienie indywidualne']) }}" class="inline-flex min-h-[52px] items-center rounded-full bg-ink px-[30px] text-[14px] text-linen transition duration-300 hover:bg-rose hover:text-ink">Napisz do mnie</a>
             </div>
+        @elseif ($paymentMethods->isEmpty() && $awaited === null)
+            {{-- Neither a number for BLIK nor an account in the panel: there is nowhere to send the money (MA-359). --}}
+            <div class="{{ $glass }} max-w-[620px]">
+                <h2 class="mb-3 font-serif text-[30px] leading-none font-light">Napisz do mnie w sprawie wpłaty</h2>
+                <p class="mb-5 text-[15px] leading-[1.65] text-lead">Do zapłaty jest {{ $amount }}. Przez stronę teraz nie zapłacisz, więc napisz, a podam Ci, jak przesłać pieniądze.</p>
+                <a href="{{ route('content.contact', ['temat' => 'Zamówienie indywidualne']) }}" class="inline-flex min-h-[52px] items-center rounded-full bg-ink px-[30px] text-[14px] text-linen transition duration-300 hover:bg-rose hover:text-ink">Napisz do mnie</a>
+            </div>
         @else
             @if ($awaited)
                 <p class="mb-8 max-w-[52ch] text-[16.5px] text-lead">{{ $idea->name }}, zamówienie {{ $awaited->number }} czeka już na Twoją wpłatę. Gdy ją zobaczę, zaczynam pracę. Jeśli pieniądze już wyszły, nie musisz nic robić.</p>
