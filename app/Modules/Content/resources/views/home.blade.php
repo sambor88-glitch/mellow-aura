@@ -1,3 +1,4 @@
+@use('App\Modules\Checkout\Enums\PaymentMethod')
 @use('App\Modules\Catalog\Support\ProductPhoto')
 @use('App\Modules\Shared\Support\DispatchTime')
 @use('App\Modules\Shared\Support\Money')
@@ -32,7 +33,8 @@
         : $t('words')[0];
     // Facts under the hero, each from the panel; an empty one drops out. A number reads the same in both languages.
     $handmade = $settings->get('text_home_fact_handmade');
-    $blikTime = $settings->get('text_blik_time');
+    // „10 sekund” is true only of a code typed at checkout, so without an operator the fact drops out (MA-359).
+    $blikTime = PaymentMethod::online() ? $settings->get('text_blik_time') : null;
 
     $lowestPrice = fn (mixed $rows) => collect(is_array($rows) ? $rows : [])->pluck('price_gross')->filter()->min();
     $services = array_filter([

@@ -1,3 +1,4 @@
+@use('App\Modules\Checkout\Enums\PaymentMethod')
 @use('App\Modules\Catalog\Enums\CategoryGroup')
 @use('App\Modules\Localization\Support\Locales')
 @use('App\Modules\Catalog\Support\ProductPhoto')
@@ -30,7 +31,9 @@
     // The general care rule from the panel is written in Polish, so an English page shows only the piece's own line.
     $care = $product->care_note ?: ($inZloty && $product->category->group === CategoryGroup::Ceramics ? $settings->get('care_rule_ceramics') : null);
     $freeShipping = $inZloty ? $settings->get('free_shipping_threshold') : null;
-    $blikTime = $settings->get('text_blik_time');
+    // Without an operator BLIK goes to Kasia's phone after the order, and only once its number is in the panel (MA-359).
+    $blikTime = PaymentMethod::online() ? $settings->get('text_blik_time') : null;
+    $showsBlik = $inZloty && array_intersect(array_column(PaymentMethod::for('PLN'), 'value'), ['blik', 'blik_phone']) !== [];
     // A voucher is not a thing in a parcel: no dimensions note, certificate or producer details.
     $isGoods = ! $product->isVoucher();
     $tolerance = $product->size_tolerance ?: $settings->get('size_tolerance');
@@ -247,10 +250,10 @@
                     </form>
                 @endif
 
-                @if ($inZloty)
+                @if ($showsBlik)
                     <div class="mb-[34px] flex items-center gap-2.5 text-[12.5px] text-muted">
                         <span class="rounded-full bg-navy px-2.5 py-[3px] text-[10px] font-semibold text-white">BLIK</span>
-                        <span>{{ $blikTime ? __('catalog::product.blik', ['time' => $blikTime]) : __('catalog::product.blik_plain') }}</span>
+                        <span>{{ $blikTime ? __('catalog::product.blik', ['time' => $blikTime]) : __(PaymentMethod::online() ? 'catalog::product.blik_plain' : 'catalog::product.blik_phone') }}</span>
                     </div>
                 @endif
 

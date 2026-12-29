@@ -62,7 +62,7 @@ class SettingsController extends Controller
 
         return to_route('admin.settings.edit')
             ->withFragment('firma')
-            ->with('panel_status', 'Dane firmy zapisane. Regulamin i stopka już je pokazują.');
+            ->with('panel_status', 'Dane sprzedawcy zapisane. Regulamin i stopka już je pokazują.');
     }
 
     public function productCard(SaveProductCardRequest $request, SaveSettings $saveSettings): RedirectResponse

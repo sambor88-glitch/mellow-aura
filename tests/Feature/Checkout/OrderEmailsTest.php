@@ -69,7 +69,7 @@ class OrderEmailsTest extends TestCase
         $mail->assertDontSeeInHtml('Ktoś kupił ostatnią sztukę');
         $mail->assertSeeInText('Napis: „JESZCZE NIE TERAZ”');
         $mail->assertSeeInText('Razem: 334 zł');
-        $mail->assertSeeInHtml('W załącznikach jest regulamin sklepu (wersja 0.2 z 16 września 2026) i wzór formularza odstąpienia od umowy.');
+        $mail->assertSeeInHtml('W załącznikach jest regulamin sklepu (wersja 0.3 z 29 grudnia 2026) i wzór formularza odstąpienia od umowy.');
     }
 
     public function test_the_confirmation_carries_the_terms_and_the_withdrawal_form_as_pdfs(): void

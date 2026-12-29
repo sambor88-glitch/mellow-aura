@@ -125,14 +125,14 @@
     <form id="firma" method="post" action="{{ route('admin.settings.company') }}" novalidate class="{{ $card }}">
         @csrf
         @method('PUT')
-        <h2 class="{{ $heading }}">Dane firmy — do regulaminu i dla operatora płatności</h2>
+        <h2 class="{{ $heading }}">Dane sprzedawcy — do regulaminu i płatności</h2>
         @if ($errors->hasBag('firma'))
             <p role="alert" data-error class="{{ $alert }}">Popraw zaznaczone pola, żeby zapisać.</p>
         @endif
-        <p class="mb-3.5 text-[13.5px] leading-[1.6] text-label">Wpisz je tak, jak są w CEIDG. Regulamin, polityka prywatności, strona kontaktu i stopka biorą je stąd. Operator płatności sprawdza, czy NIP na stronie zgadza się z wnioskiem.</p>
+        <p class="mb-3.5 text-[13.5px] leading-[1.6] text-label">Regulamin, karty produktów, strona kontaktu, stopka i dane do wpłaty biorą je stąd. Bez zarejestrowanej firmy zostaw NIP i REGON puste.</p>
         <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3">
-            <x-shared::field name="company_name" id="firma-nazwa" bag="firma" label="Firma z CEIDG"
-                             :value="old('company_name', $company['company_name'])" placeholder="np. MellowAura Katarzyna Samborska" />
+            <x-shared::field name="company_name" id="firma-nazwa" bag="firma" label="Imię i nazwisko albo nazwa firmy"
+                             :value="old('company_name', $company['company_name'])" placeholder="np. Katarzyna Samborska" />
             <x-shared::field name="company_nip" id="firma-nip" bag="firma" label="NIP" inputmode="numeric"
                              :value="old('company_nip', $company['company_nip'])" />
             <x-shared::field name="company_regon" id="firma-regon" bag="firma" label="REGON" inputmode="numeric"
@@ -143,16 +143,16 @@
                              :value="old('blik_phone', $company['blik_phone'])" hint="Klient zobaczy go po zamówieniu. Puste pole chowa BLIK w kasie" />
             <x-shared::field name="payment_due_days" id="firma-termin" bag="firma" label="Ile dni czekasz na wpłatę" inputmode="numeric"
                              :value="old('payment_due_days', $company['payment_due_days'])" placeholder="3" hint="Potem zamówienie wygasa, a sztuki wracają do sklepu" />
-            <x-shared::field name="company_address" id="firma-adres" bag="firma" label="Adres firmy i do doręczeń"
-                             :value="old('company_address', $company['company_address'])" hint="Ten z CEIDG, np. wirtualnego biura — pokaże się publicznie" />
+            <x-shared::field name="company_address" id="firma-adres" bag="firma" label="Adres sprzedawcy i odbioru osobistego"
+                             :value="old('company_address', $company['company_address'])" hint="Pokaże się publicznie, przy każdym produkcie i w mailu przy odbiorze" />
             <x-shared::field name="return_address" id="firma-zwroty" bag="firma" label="Adres do zwrotów albo Paczkomat"
                              :value="old('return_address', $company['return_address'])" hint="Tu klienci odsyłają rzeczy po odstąpieniu od umowy" />
-            <x-shared::field name="payment_operator" id="firma-operator" bag="firma" label="Operator płatności — pełna nazwa"
+            <x-shared::field name="payment_operator" id="firma-operator" bag="firma" label="Operator płatności — tylko gdy go masz"
                              :value="old('payment_operator', $company['payment_operator'])" placeholder="np. PayPro S.A. (Przelewy24)" />
             <x-shared::field name="company_vat_note" id="firma-vat" bag="firma" label="Informacja o VAT"
                              :value="old('company_vat_note', $company['company_vat_note'])" hint="Zdanie od księgowej, np. o zwolnieniu z VAT" />
         </div>
-        <p class="{{ $hint }}">Nie wpisuj tu adresu domowej pracowni — pokazujemy tylko adres z CEIDG. Puste pole zostaje w regulaminie jako miejsce do uzupełnienia.</p>
+        <p class="{{ $hint }}">Nie wpisuj tu adresu domowej pracowni — ten adres widzi każdy. Puste pole zostaje w regulaminie jako miejsce do uzupełnienia.</p>
         <button class="{{ $button }}">Zapisz dane firmy</button>
     </form>
     </x-admin::tab-panel>
