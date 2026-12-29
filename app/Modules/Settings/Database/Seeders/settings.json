@@ -393,43 +393,52 @@
         ]
     },
     {
-        "key": "material_tiles",
+        "key": "gift_recipients",
         "value": [
             {
-                "title": "Glina",
-                "text": "Szamot i porcelana. Nierówne krawędzie zostawiam, bo tak wygląda ręka."
+                "key": "for_her",
+                "label": "Dla niej"
             },
             {
-                "title": "Jedwab",
-                "text": "Z drugiego obiegu."
+                "key": "for_him",
+                "label": "Dla niego / taty"
             },
             {
-                "title": "Złoto 24k",
-                "text": "Prawdziwy metal, trzeci wypał. Dlatego złocone rzeczy myje się ręcznie."
+                "key": "for_couple",
+                "label": "Dla pary"
+            }
+        ]
+    },
+    {
+        "key": "gift_occasions",
+        "value": [
+            {
+                "key": "birthday",
+                "label": "Urodziny"
             },
             {
-                "title": "Rośliny",
-                "text": "Zbierane pod pracownią, odciskane w surowej glinie i wypalane na popiół."
+                "key": "mothers_day",
+                "label": "Dzień Matki"
             },
             {
-                "title": "Temperatura wypału",
-                "text": null
+                "key": "wedding",
+                "label": "Ślub"
             },
             {
-                "title": "Zmywarka",
-                "text": "Można myć w zmywarce. Złocone rzeczy tylko ręcznie."
+                "key": "housewarming",
+                "label": "Parapetówka"
             },
             {
-                "title": "Mikrofalówka",
-                "text": "Można używać w mikrofalówce, poza rzeczami ze złotem."
+                "key": "anniversary",
+                "label": "Rocznica"
             },
             {
-                "title": "Atest szkliw",
-                "text": null
+                "key": "christmas",
+                "label": "Święta"
             },
             {
-                "title": "Pakowanie",
-                "text": "Zamówienia są dobrze zabezpieczone przed wysyłką. Wysyłam InPostem, z numerem do śledzenia."
+                "key": "self_gift",
+                "label": "Dla siebie"
             }
         ]
     },
