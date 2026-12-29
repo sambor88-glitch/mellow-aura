@@ -35,8 +35,9 @@ priorytetów i nie skracaj zakresu pod konkretną datę. Daty w starszych dokume
 
 ## Stos
 
-Laravel 13 + Blade, Alpine.js, GSAP z ScrollTrigger, Lenis, three.js (tylko kubek 3D), `@google/model-viewer` (tylko „Zobacz u siebie”, AR — MA-310) i SortableJS (tylko przeciąganie kolejności produktów w panelu — MA-307) przez npm, MySQL, własny panel na Blade (nie Filament), paczki Spatie: medialibrary,
-sitemap, schema-org. Serwer na Forge, przed nim Cloudflare. PHP 8.4 lokalnie i na serwerze.
+Laravel 13 + Blade, Alpine.js, GSAP z ScrollTrigger, Lenis, three.js (tylko kubek 3D), `@google/model-viewer` (tylko „Zobacz u siebie”, AR — MA-310) i SortableJS (tylko przeciąganie w panelu: kolejność produktów — MA-307, drzewo kategorii — MA-351) przez npm, MySQL, własny panel na Blade (nie Filament), paczki Spatie: medialibrary,
+sitemap, schema-org. Powiadomienia push panelu (MA-345) bez paczki — szyfrowanie i VAPID na OpenSSL w `Admin\Support\Push\WebPush`,
+bo `minishlink/web-push` wymaga Guzzle 7, a Laravel 13 ma Guzzle 8. Serwer na Forge, przed nim Cloudflare. PHP 8.4 lokalnie i na serwerze.
 Bez Next.js, Astro i WooCommerce — uzasadnienie w planie, punkt 3.
 
 Płatności tylko przez Przelewy24 (BLIK, karta, szybki przelew) plus przelew tradycyjny. **Bez Stripe** — decyzja Macieja.
@@ -164,6 +165,19 @@ Szczegóły w `Plan wdrozenia - dwujezycznosc i sprzedaz UE.dc.html`. Tu zasady,
   Zapisuje to `Checkout\Actions\PlaceOrder` przez `Checkout\Support\OrderTax`: `orders.delivery_country` (na razie zawsze `PL`,
   kraj w kasie dojdzie z MA-128), `orders.eur_rate` i `eur_rate_on` (kurs NBP z chwili zamówienia), `order_items.vat_rate`
   i `vat_exemption` z ustawień `vat_rate` i `vat_exemption`. Licznik WSTO i kafelek w panelu czekają na MA-121.
+
+## Kategorie (MA-351)
+
+- Drzewo do trzech poziomów: na górze Glina i Szycie, pod nimi półki, pod półkami podpółki (Glina › Biżuteria › Kolczyki).
+  Grupa (`ceramics`, `crafts`) i z nią zasada pielęgnacji idzie z góry gałęzi. Vouchery stoją na górze poza drzewem.
+- Kasia dodaje, przeciąga, przenosi i usuwa puste półki w panelu (Kategorie). Nowej kategorii głównej z panelu nie ma.
+- Adres płaski `/sklep/{slug}`, ustawiany raz przy zakładaniu — zmiana nazwy ani przeniesienie go nie ruszają.
+  Stary adres (po MA-351 np. `/sklep/kubki-i-filizanki`) prowadzi 301 przez `category_redirects`.
+- Produkt ma jedną kategorię główną (`category_id`: adres, okruszki, feed Google) i „Pokaż też w” (`category_product`).
+  Kategoria pokazuje produkty swoje i wszystkich podkategorii, każdy raz.
+- Drzewo czytasz przez `Catalog\Support\CategoryTree` (jedno zapytanie), nie przez relacje `parent` w pętli.
+- Pusta kategoria nie ma pigułki w sklepie, dostaje `noindex` i nie trafia do sitemap.xml. Wyjątek: „Kubki z własnym napisem”
+  z kartą konfiguratora (`Category::PERSONALISED_MUGS`).
 
 ## Treści i dane
 
@@ -297,7 +311,9 @@ npm install && npm run dev        # Vite na Macu, nie w kontenerze
   `PRZELEWY24_WALLETS=true` — kasa pokazuje Apple Pay i Google Pay; ustaw dopiero, gdy P24 włączy portfele na koncie (MA-98).
 - Maile: Postmark (`MAIL_MAILER=postmark`, `POSTMARK_API_KEY`), konto na kasia@mellow-aura.com, serwer „My First Server”.
   `MAIL_REDIRECT_TO=kasia@mellow-aura.com` — każdy mail ze stagingu trafia do Kasi z adresatem w temacie `[do: …]`.
-  Wniosek o zatwierdzenie konta wysłany 25.10 (wg Macieja; odpowiedź Postmarka do sprawdzenia). Do zatwierdzenia maile dochodzą tylko na adresy @mellow-aura.com.
+  Konto zatwierdzone 1.11 (MA-28) — maile dochodzą na każdy adres. Plan darmowy: 100 maili miesięcznie, wspólne dla stagingu
+  i produkcji, odnowienie 17. dnia miesiąca. Około 5 maili na zamówienie, więc próby na stagingu oszczędnie; przy liczniku
+  około 80 (Postmark → Account → Plans) przejść na Basic (15 $ miesięcznie, 10 000 maili) — decyzja Macieja 1.11.
 - Worker kolejki: Forge → strona → Processes (`queue:work database`). Deploy wysyła `queue:restart`, ale 25.10 worker
   i tak został na starym wdrożeniu bez tokenu Postmarka (w logu `User is not set`, maile zamówień nie wychodziły).
   Po każdej zmianie w Environment: Deploy, potem **Restart workera w Processes**, potem próbne zamówienie
@@ -322,4 +338,15 @@ npm install && npm run dev        # Vite na Macu, nie w kontenerze
   Bez webhooka ShipX — jego wywołania nie mają podpisu, a odpytywanie wystarcza.
   Wymaga harmonogramu na Forge: serwer → Scheduler, `php artisan schedule:run` co minutę jako `forge`
   (alert „Harmonogram nie działa” mówi, gdy go brakuje). Bez kluczy ShipX komenda nic nie robi.
+- Powiadomienia push w aplikacji panelu (MA-345, moduł `Admin`): klucze VAPID w `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
+  i `VAPID_SUBJECT`. Parę robi raz `php artisan admin:vapid-keys` (jako `forge`) i wypisuje ją tylko w terminalu —
+  wpisz ją w Forge → Environment, potem Deploy i **restart workera w Processes**. Nowa para wyłącza powiadomienia
+  na wszystkich telefonach. Bez kluczy nic nie idzie, a ekran „Powiadomienia” mówi, że czekają na serwer.
+  Każde konto włącza je na swoim telefonie (Ustawienia → Powiadomienia); pomoc dostaje tylko zamówienia
+  (`PanelAccess`). Moduł wysyła przez `Admin\Support\Push\PanelPush::notify(new PanelNotice(...))` — job z kolejki,
+  urządzenie z odpowiedzią 404/410 znika, inne błędy mają dwie powtórki. Treść widać na zablokowanym ekranie,
+  więc bez imienia, maila i adresu: numer, kwota, dzień warsztatu, rodzaj pomysłu. Dziś dzwonią: opłacone zamówienie
+  (`Checkout`), zapis na warsztat (`Workshops`, zamiast „Nowe zamówienie”) i nowy pomysł (`CustomOrders\Actions\SendBrief`).
+  Na iPhonie tylko z panelu dodanego do ekranu początkowego (iOS 16.4+). Worker (`admin::app.worker`) pokazuje
+  powiadomienie i otwiera tylko adresy `/panel` — nadal niczego z panelu nie trzyma w pamięci.
 - Tokenów, haseł i kluczy nie wklejamy do czatu, Jiry ani repozytorium. Na zrzutach ekranu zamazujemy.
