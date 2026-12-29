@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Marks an order as paid, takes its pieces off the shelf and issues its vouchers, in one transaction
  * and exactly once, however many times the confirmation arrives. The gateway's webhook calls it as well.
+ * Pieces put aside for this order (MA-359) are released first, so it takes its own.
  * A piece that someone else bought first stays on the order as missing, and the order is still paid.
  * Seats on a workshop are confirmed here too; seats someone else took while the payment was late put the order
  * under „Problem”, for Kasia to return the money. A payment for a custom order counts towards its idea here as well;
@@ -27,7 +28,7 @@ use Illuminate\Support\Facades\DB;
  */
 class MarkOrderPaid
 {
-    public function __construct(private DecrementStock $decrementStock, private IssueVouchers $issueVouchers, private ConfirmBooking $confirmBooking, private ConfirmPayment $confirmCustomOrderPayment, private CaptureVoucherBalance $captureVoucherBalance, private IssueGiftChoices $issueGiftChoices) {}
+    public function __construct(private DecrementStock $decrementStock, private IssueVouchers $issueVouchers, private ConfirmBooking $confirmBooking, private ConfirmPayment $confirmCustomOrderPayment, private CaptureVoucherBalance $captureVoucherBalance, private IssueGiftChoices $issueGiftChoices, private ReleaseOrderStock $releaseStock) {}
 
     public function __invoke(Order $order, string $providerId): Order
     {
@@ -37,6 +38,8 @@ class MarkOrderPaid
             if ($order->payment_status === PaymentStatus::Paid) {
                 return $order;
             }
+
+            ($this->releaseStock)($order);
 
             // Variants in id order, so two payments that share one always lock rows in the same order.
             foreach ($order->items()->orderBy('product_variant_id')->get() as $item) {

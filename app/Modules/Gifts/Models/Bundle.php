@@ -88,7 +88,7 @@ class Bundle extends Model
         $query->where('is_published', true)
             ->has('items', '>=', self::MIN_PARTS)
             ->whereDoesntHave('items.variant', fn (Builder $variant) => $variant->where(
-                fn (Builder $unavailable) => $unavailable->where('stock', 0)->orWhere('is_hidden', true)->orWhereRelation('product', 'is_published', false),
+                fn (Builder $unavailable) => $unavailable->whereColumn('stock', '<=', 'reserved')->orWhere('is_hidden', true)->orWhereRelation('product', 'is_published', false),
             ));
     }
 

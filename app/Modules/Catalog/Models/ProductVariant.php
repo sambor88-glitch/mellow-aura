@@ -109,9 +109,18 @@ class ProductVariant extends Model
         return $this->hasMany(PriceHistory::class);
     }
 
+    /**
+     * How many pieces a customer can buy now: what is on the shelf less what waits for a payment in someone else's
+     * order (MA-359). Null without stock tracking. The panel shows stock itself.
+     */
+    public function available(): ?int
+    {
+        return $this->stock === null ? null : max(0, $this->stock - (int) $this->reserved);
+    }
+
     public function isInStock(): bool
     {
-        return $this->stock === null || $this->stock > 0;
+        return $this->available() !== 0;
     }
 
     /**
@@ -147,14 +156,14 @@ class ProductVariant extends Model
     }
 
     /**
-     * Variants in stock or without stock tracking.
+     * Variants with a piece to buy (see available) or without stock tracking.
      *
      * @param  Builder<ProductVariant>  $query
      */
     #[Scope]
     protected function inStock(Builder $query): void
     {
-        $query->where(fn (Builder $stock) => $stock->whereNull('stock')->orWhere('stock', '>', 0));
+        $query->where(fn (Builder $stock) => $stock->whereNull('stock')->orWhereColumn('stock', '>', 'reserved'));
     }
 
     /**
@@ -219,6 +228,7 @@ class ProductVariant extends Model
             'price_gross' => 'integer',
             'compare_at_price' => 'integer',
             'stock' => 'integer',
+            'reserved' => 'integer',
             'sent_by_post' => 'boolean',
             'media_id' => 'integer',
             'is_hidden' => 'boolean',

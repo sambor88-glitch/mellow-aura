@@ -8,31 +8,17 @@
         Gdy wpłata dotrze, dostaniesz drugi mail — potwierdzenie przyjęcia zamówienia do realizacji. Z tą chwilą zawieramy umowę.
     </p>
 
-    @if ($bankTransfer)
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 24px;">
-            <tr>
-                <td style="background: #F7F2EA; border: 1px solid #E2D7C7; border-radius: 4px; padding: 14px 16px; font-size: 14.5px; line-height: 1.7; color: #2F2620;">
-                    <div style="margin: 0 0 4px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #726456;">Dane do przelewu</div>
-                    Kwota: {{ $order->money($order->amountDue()) }}<br>
-                    Tytuł: {{ $order->number }}<br>
-                    @if ($bankTransfer['account'])
-                        Rachunek: {{ $bankTransfer['account'] }}<br>
-                    @endif
-                    @if ($bankTransfer['recipient'])
-                        Odbiorca: {{ $bankTransfer['recipient'] }}<br>
-                    @endif
-                    <span style="color: #5C5043;">{{ $parcel ? 'Paczkę wyślę po zaksięgowaniu przelewu.' : 'PDF wyślę po zaksięgowaniu przelewu.' }}</span>
-                </td>
-            </tr>
-        </table>
-    @endif
+    @include('checkout::mail.partials.transfer')
 
     <div style="margin: 0 0 6px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #726456;">Twoje zamówienie</div>
-    <x-checkout::mail.items :order="$order" :items="$items" :subtotal="$subtotal" :shipping-label="$shippingLabel" />
+    <x-checkout::mail.items :order="$order" :items="$items" :subtotal="$subtotal" :shipping-label="$shippingLabel" :kind="$kind" />
 
-    <div style="margin: 26px 0 6px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #726456;">Dostawa i płatność</div>
-    <p style="margin: 0; color: #2F2620;">{{ $shippingLabel }}</p>
-    <p style="margin: 0; color: #5C5043;">{{ $delivery }}</p>
+    <div style="margin: 26px 0 6px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #726456;">{{ $kind === 'shop' ? 'Dostawa i płatność' : 'Płatność' }}</div>
+    {{-- A seat on a workshop and a payment for a custom order send no parcel. --}}
+    @if ($kind === 'shop')
+        <p style="margin: 0; color: #2F2620;">{{ $shippingLabel }}</p>
+        <p style="margin: 0; color: #5C5043;">{{ $delivery }}</p>
+    @endif
     <p style="margin: 0; color: #5C5043;">{{ $order->name }} · {{ $order->phone }}</p>
     <p style="margin: 0 0 22px; color: #5C5043;">Płatność: {{ $order->payment_method->label() }}</p>
 

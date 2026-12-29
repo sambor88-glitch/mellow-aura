@@ -48,7 +48,7 @@
                 .($product->variants->count() > 1 ? ' ('.$waitingVariants->map(fn ($variant) => $variant->label.': '.$variant->stock_notifications_count)->join(', ').')' : ''),
             'states' => implode(' ', array_keys(array_filter(['live' => $product->is_published, 'hidden' => ! $product->is_published, 'low' => $low, 'todo' => $missing !== []]))),
             // The sizes for the − / + window on the list (MA-307); a hidden size says so.
-            'variants' => $product->variants->map(fn ($variant) => ['id' => $variant->id, 'label' => ($variant->label ?: 'jedyny rozmiar').($variant->is_hidden ? ' (ukryty)' : ''), 'stock' => $variant->stock])->values()->all(),
+            'variants' => $product->variants->map(fn ($variant) => ['id' => $variant->id, 'label' => ($variant->label ?: 'jedyny rozmiar').($variant->is_hidden ? ' (ukryty)' : '').($variant->reserved > 0 ? ' · odłożone, czekają na wpłatę: '.$variant->reserved : ''), 'stock' => $variant->stock])->values()->all(),
             'search' => Str::lower(Str::ascii(implode(' ', [$product->name, $product->category->name, $product->piece_name, ...$product->variants->pluck('label')]))),
         ];
     });

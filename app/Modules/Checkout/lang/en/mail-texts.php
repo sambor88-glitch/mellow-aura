@@ -8,6 +8,11 @@ return [
         'intro' => 'Order {numer} is waiting for your payment.',
         'outro' => 'A question about your order? Just reply to this e-mail — it comes straight to me.',
     ],
+    'order_expired' => [
+        'subject' => 'Order {numer} has expired',
+        'intro' => 'I can’t see a payment for order {numer} and the time for it has passed, so I’ve closed it. Please don’t pay now.',
+        'outro' => 'Already sent the money? Just reply to this e-mail — I’ll find your payment and we’ll finish the order.',
+    ],
     'order_confirmed' => [
         'subject' => 'Order {numer} is paid',
         'intro' => 'Order {numer} is paid.',

@@ -5,6 +5,9 @@ namespace App\Modules\Checkout\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Cart\Cart;
 use App\Modules\Cart\CartLine;
+use App\Modules\Cart\LineItem;
+use App\Modules\Catalog\Exceptions\OutOfStock;
+use App\Modules\Checkout\Actions\CloseUnpaidOrder;
 use App\Modules\Checkout\Actions\MarkOrderPaid;
 use App\Modules\Checkout\Actions\PlaceOrder;
 use App\Modules\Checkout\Actions\SettlePayment;
@@ -12,11 +15,11 @@ use App\Modules\Checkout\Enums\PaymentMethod;
 use App\Modules\Checkout\Enums\PaymentStatus;
 use App\Modules\Checkout\Http\Requests\PlaceOrderRequest;
 use App\Modules\Checkout\Models\Order;
+use App\Modules\Checkout\Models\OrderItem;
 use App\Modules\Checkout\Support\LockerMap;
 use App\Modules\Checkout\Support\ShippingMethods;
 use App\Modules\Checkout\Support\VoucherCodes;
 use App\Modules\Content\Support\LegalDocument;
-use App\Modules\Gifts\Actions\RestoreVoucherBalance;
 use App\Modules\Gifts\Enums\BalanceRefusal;
 use App\Modules\Gifts\Exceptions\BalanceNotAccepted;
 use App\Modules\Gifts\Support\VoucherBalance;
@@ -40,7 +43,7 @@ class CheckoutController extends Controller
 
     public function show(Request $request, Cart $cart, ShippingMethods $shipping, Settings $settings, PaymentGateway $gateway): Response|RedirectResponse
     {
-        if ($redirect = $this->paidElsewhere($request, $cart)) {
+        if ($redirect = $this->alreadyPlaced($request, $cart)) {
             return $redirect;
         }
 
@@ -62,7 +65,7 @@ class CheckoutController extends Controller
         $vouchers = VoucherBalance::preview($this->voucherCodes($request), $subtotal + $shippingGross);
         $paymentMethods = $this->paymentMethods();
         $chosen = PaymentMethod::tryFrom((string) old('payment_method', $settings->get('default_payment_method')));
-        $selectedPayment = ($chosen !== null && $paymentMethods->contains($chosen) ? $chosen : $paymentMethods->first())->value;
+        $selectedPayment = ($chosen !== null && $paymentMethods->contains($chosen) ? $chosen : $paymentMethods->first())?->value;
 
         return response()->view('checkout::checkout', [
             'lines' => $lines,
@@ -75,9 +78,10 @@ class CheckoutController extends Controller
             'vouchers' => $vouchers,
             'paymentMethods' => $paymentMethods,
             'selectedPayment' => $selectedPayment,
+            'dueDays' => PlaceOrder::dueDays($settings),
             // Without BLIK Level 0 the code is typed on Przelewy24's page, so there is no field for it here.
             'blikCode' => $gateway->takesBlikCode(),
-            'analytics' => $lines->isEmpty() ? null : AnalyticsItem::params($subtotal, $this->analyticsItems($lines)),
+            'analytics' => $lines->isEmpty() || $paymentMethods->isEmpty() ? null : AnalyticsItem::params($subtotal, $this->analyticsItems($lines)),
             'config' => [
                 'accepted' => (bool) old('accept_terms'),
                 // One checkbox per line with a feature to accept, ticked again after a mistake elsewhere in the form.
@@ -85,6 +89,8 @@ class CheckoutController extends Controller
                     ->map(fn (CartLine $line, string $key) => (bool) old('accept_deviations.'.$key))
                     ->all(),
                 'payment' => $selectedPayment,
+                // Ordered now, paid afterwards by the customer herself (MA-359): the button says so.
+                'manual' => array_column(PaymentMethod::manual(), 'value'),
                 'blikCode' => $gateway->takesBlikCode(),
                 'shipping' => $selectedShipping,
                 'locker' => (string) old('locker_code', ''),
@@ -116,9 +122,9 @@ class CheckoutController extends Controller
     }
 
     public function store(PlaceOrderRequest $request, Cart $cart, ShippingMethods $shipping, PlaceOrder $placeOrder, PaymentGateway $gateway,
-        MarkOrderPaid $markOrderPaid, RestoreVoucherBalance $restoreVouchers): RedirectResponse
+        MarkOrderPaid $markOrderPaid, CloseUnpaidOrder $close): RedirectResponse
     {
-        if ($redirect = $this->paidElsewhere($request, $cart)) {
+        if ($redirect = $this->alreadyPlaced($request, $cart)) {
             return $redirect;
         }
 
@@ -153,8 +159,8 @@ class CheckoutController extends Controller
             return back()->withInput()->withErrors(['blik_code' => __('checkout::validation.blik_code')]);
         }
 
-        // A new order from the same cart gives up the last unpaid one: its voucher money is free again.
-        $this->abandonPrevious($request, $restoreVouchers);
+        // A new order for the same things gives up the last unpaid one: its pieces and voucher money are free again.
+        $this->abandonPrevious($request, $lines, $close);
 
         try {
             // The version on the site at the moment of ordering is the one the customer accepted.
@@ -163,11 +169,14 @@ class CheckoutController extends Controller
             VoucherCodes::forget($request, $refused->typedCode);
 
             return back()->withInput()->withErrors(['voucher_code' => VoucherCodes::refusal($refused)]);
+        } catch (OutOfStock) {
+            // Someone ordered the last piece between the cart above and the lock in PlaceOrder.
+            return back()->withInput()->with('checkout_notice', __('checkout::checkout.changed'));
         }
 
         // Another order took the voucher's money between the check above and the lock in PlaceOrder.
         if ($order->vouchers_gross !== $vouchersGross) {
-            $restoreVouchers->abandoned($order);
+            $close($order);
 
             return back()->withInput()->with('checkout_notice', __('checkout::checkout.changed'));
         }
@@ -188,7 +197,7 @@ class CheckoutController extends Controller
         // A refused payment never empties the cart. The sentence lands on the field it is about.
         if ($payment->error !== null) {
             $field = $order->payment_method === PaymentMethod::Blik ? 'blik_code' : 'payment_method';
-            $restoreVouchers->abandoned($order);
+            $close($order);
             $request->session()->forget('checkout.order');
 
             return back()->withInput()->withErrors([$field => $payment->error]);
@@ -213,7 +222,7 @@ class CheckoutController extends Controller
         return to_route('checkout.confirmation');
     }
 
-    public function confirmation(Request $request, Cart $cart, SettlePayment $settle, PaymentGateway $gateway, RestoreVoucherBalance $restoreVouchers): Response|RedirectResponse
+    public function confirmation(Request $request, Cart $cart, SettlePayment $settle, PaymentGateway $gateway, CloseUnpaidOrder $close): Response|RedirectResponse
     {
         $order = $this->confirmedOrder($request);
 
@@ -243,9 +252,10 @@ class CheckoutController extends Controller
                 return to_route('custom-orders.payment.confirmation');
             }
 
-            // The cart waited for this moment, so a payment the bank refused leaves it exactly as it was.
-            if ($order->payment_status === PaymentStatus::Failed) {
-                $restoreVouchers->abandoned($order);
+            // The cart waited for this moment, so a payment the bank refused leaves it exactly as it was. An order that
+            // expired without a transfer was refused by nobody: the page below says what happened.
+            if ($order->payment_status === PaymentStatus::Failed && ! $order->isExpired()) {
+                $close($order);
                 $request->session()->forget('checkout.order');
 
                 return to_route('checkout.index')->with('checkout_notice', __('checkout::checkout.bank_refused'));
@@ -264,6 +274,7 @@ class CheckoutController extends Controller
             'paid' => $paid,
             // Unpaid by bank transfer waits for the money; unpaid otherwise waits for Przelewy24's word on it.
             'byTransfer' => $byTransfer,
+            'expired' => $order->isExpired(),
             // Cancelled or closed on Przelewy24's page: Przelewy24 says nothing about it, so the way back to paying
             // stays next to the wait. A BLIK code typed in the shop has its own page for that.
             'resumeUrl' => ! $paid && ! $byTransfer && ! ($order->payment_method === PaymentMethod::Blik && $gateway->takesBlikCode())
@@ -363,12 +374,12 @@ class CheckoutController extends Controller
     }
 
     /**
-     * The cart empties once the order is paid, or placed for a bank transfer, and only once per order (MA-219):
+     * The cart empties once the order is paid, or placed for a bank transfer or a BLIK to phone, and only once per order (MA-219):
      * a cancelled payment keeps it, and a second look at an old confirmation never empties a new cart.
      */
     private function clearCartOnce(Request $request, Cart $cart, Order $order): void
     {
-        if ($order->payment_status !== PaymentStatus::Paid && ! $order->payment_method->isManual()) {
+        if ($order->payment_status !== PaymentStatus::Paid && (! $order->payment_method->isManual() || $order->isExpired())) {
             return;
         }
 
@@ -384,8 +395,10 @@ class CheckoutController extends Controller
     /**
      * The order in this session was paid somewhere else — in the bank's app, in another browser — while the cart
      * here still holds what it paid for. Then the checkout shows that confirmation instead of a second purchase.
+     * So does an order Kasia confirms herself (MA-359) whose confirmation never loaded: it is placed, its pieces are
+     * put aside, and the page says how to pay for it.
      */
-    private function paidElsewhere(Request $request, Cart $cart): ?RedirectResponse
+    private function alreadyPlaced(Request $request, Cart $cart): ?RedirectResponse
     {
         $number = $request->session()->get('checkout.order');
 
@@ -393,7 +406,10 @@ class CheckoutController extends Controller
             return null;
         }
 
-        $order = Order::query()->where('number', $number)->where('payment_status', PaymentStatus::Paid)->first();
+        $order = Order::query()->where('number', $number)
+            ->where(fn ($placed) => $placed->where('payment_status', PaymentStatus::Paid)
+                ->orWhere(fn ($waiting) => $waiting->where('payment_status', PaymentStatus::Pending)->whereIn('payment_method', PaymentMethod::manual())))
+            ->first();
 
         if ($order === null || $order->workshopBooking()->exists() || $order->customOrderPayment()->exists()) {
             return null;
@@ -405,17 +421,32 @@ class CheckoutController extends Controller
     }
 
     /**
-     * The order this session placed last, if it is still unpaid and the customer is ordering again. A bank transfer
-     * counts too: whoever orders again is not going to send the first one.
+     * The order this session placed last, if it is still unpaid and the customer is ordering again. One Kasia confirms
+     * herself is given up only when the new order is for the same things — she changed her mind about how to pay or where
+     * to send it. A different cart is a second purchase: the money for the first may already be on its way (MA-359).
+     *
+     * @param  Collection<string, CartLine>  $lines
      */
-    private function abandonPrevious(Request $request, RestoreVoucherBalance $restoreVouchers): void
+    private function abandonPrevious(Request $request, Collection $lines, CloseUnpaidOrder $close): void
     {
         $number = $request->session()->get('checkout.order');
         $previous = $number === null ? null : Order::query()->where('number', $number)->where('payment_status', '!=', PaymentStatus::Paid)->first();
 
-        if ($previous !== null) {
-            $restoreVouchers->abandoned($previous);
+        if ($previous !== null && (! $previous->payment_method->isManual() || $this->sameThings($previous, $lines))) {
+            $close($previous);
         }
+    }
+
+    /**
+     * @param  Collection<string, CartLine>  $lines
+     */
+    private function sameThings(Order $order, Collection $lines): bool
+    {
+        $before = $order->items->map(fn (OrderItem $item) => [$item->product_variant_id, $item->product_name, $item->custom_text]);
+        $now = $lines->flatMap(fn (CartLine $line) => $line->orderItems())->map(fn (LineItem $item) => [$item->variantId, $item->name, $item->customText]);
+        $unique = fn (Collection $things) => $things->map(fn (array $thing) => json_encode($thing))->unique()->sort()->values()->all();
+
+        return $unique($before->toBase()) === $unique($now->toBase());
     }
 
     /**
@@ -428,7 +459,7 @@ class CheckoutController extends Controller
 
     /**
      * The ways to pay in the currency of the basket (PaymentMethod::for). BLIK takes the code from our own field;
-     * the rest go through Przelewy24 (MA-167).
+     * the rest go through Przelewy24 (MA-167). Without an operator there may be none, in euro always (MA-359): the page then says so.
      *
      * @return Collection<int, PaymentMethod>
      */

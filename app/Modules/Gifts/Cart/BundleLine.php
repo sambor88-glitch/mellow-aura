@@ -70,7 +70,7 @@ class BundleLine extends CartLine
     public function limit(): int
     {
         return (int) $this->bundle->items
-            ->map(fn (BundleItem $item) => min($item->variant->stock ?? Cart::MAX_QUANTITY, Cart::MAX_QUANTITY))
+            ->map(fn (BundleItem $item) => min($item->variant->available() ?? Cart::MAX_QUANTITY, Cart::MAX_QUANTITY))
             ->min();
     }
 

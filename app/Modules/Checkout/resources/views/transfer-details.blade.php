@@ -28,6 +28,6 @@
         @endforeach
     </dl>
     @if ($order->payment_due_at)
-        <p class="mt-4 border-t border-line pt-4 text-[13.5px] leading-[1.6] text-lead">{{ $t('pay_until', ['date' => $order->payment_due_at->locale(app()->getLocale())->isoFormat('dddd, D MMMM, HH:mm')]) }}</p>
+        <p class="mt-4 border-t border-line pt-4 text-[13.5px] leading-[1.6] text-lead">{{ $t('pay_until', ['date' => $order->paymentDueLabel()]) }}</p>
     @endif
 </section>

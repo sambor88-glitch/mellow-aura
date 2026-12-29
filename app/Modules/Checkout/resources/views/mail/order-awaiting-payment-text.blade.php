@@ -2,26 +2,16 @@
 Dziękuję za zamówienie
 
 {!! $mailTexts->text('order_awaiting_payment', 'intro', ['numer' => $order->number]) !!} Gdy wpłata dotrze, dostaniesz drugi mail — potwierdzenie przyjęcia zamówienia do realizacji. Z tą chwilą zawieramy umowę.
-@if ($bankTransfer)
-
-DANE DO PRZELEWU
-Kwota: {{ $order->money($order->amountDue()) }}
-Tytuł: {!! $order->number !!}
-@if ($bankTransfer['account'])
-Rachunek: {!! $bankTransfer['account'] !!}
-@endif
-@if ($bankTransfer['recipient'])
-Odbiorca: {!! $bankTransfer['recipient'] !!}
-@endif
-{!! $parcel ? 'Paczkę wyślę po zaksięgowaniu przelewu.' : 'PDF wyślę po zaksięgowaniu przelewu.' !!}
-@endif
+@include('checkout::mail.partials.transfer-text')
 
 TWOJE ZAMÓWIENIE
 @include('checkout::mail.partials.items-text')
 
-DOSTAWA I PŁATNOŚĆ
+{!! $kind === 'shop' ? 'DOSTAWA I PŁATNOŚĆ' : 'PŁATNOŚĆ' !!}
+@if ($kind === 'shop')
 {!! $shippingLabel !!}
 {!! $delivery !!}
+@endif
 {!! $order->name !!} · {!! $order->phone !!}
 Płatność: {!! $order->payment_method->label() !!}
 

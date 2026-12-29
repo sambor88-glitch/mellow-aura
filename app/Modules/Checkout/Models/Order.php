@@ -14,11 +14,12 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\URL;
 
 #[Fillable([
     'number', 'status', 'name', 'email', 'phone', 'shipping_method', 'shipping_address', 'delivery_country', 'locker_code', 'tracking_number',
-    'shipping_gross', 'total_gross', 'vouchers_gross', 'currency', 'eur_rate', 'eur_rate_on', 'locale', 'payment_method', 'payment_status', 'payment_provider_id', 'payment_due_at', 'paid_at', 'payment_confirmed_by', 'shipped_at', 'completed_at', 'review_requested_at',
+    'shipping_gross', 'total_gross', 'vouchers_gross', 'currency', 'eur_rate', 'eur_rate_on', 'locale', 'payment_method', 'payment_status', 'payment_provider_id', 'payment_due_at', 'stock_reserved', 'paid_at', 'payment_confirmed_by', 'shipped_at', 'completed_at', 'review_requested_at',
     'note', 'gift_message', 'problem_note', 'invoice_nip', 'terms_version', 'terms_accepted_at',
     'ga_client_id', 'ga_session_id', 'analytics_items', 'analytics_ad_user_data', 'analytics_sent_at',
 ])]
@@ -81,6 +82,53 @@ class Order extends Model
     }
 
     /**
+     * Whether an order Kasia confirms herself still waits past its time to pay (MA-359).
+     */
+    public function isOverdue(): bool
+    {
+        return $this->payment_method->isManual() && $this->payment_status === PaymentStatus::Pending && (bool) $this->payment_due_at?->isPast();
+    }
+
+    /**
+     * An order by BLIK to phone or bank transfer closed without the money: too late, or ordered once more. Money that
+     * comes anyway still counts (Actions\ConfirmManualPayment).
+     */
+    public function isExpired(): bool
+    {
+        return $this->payment_method->isManual() && $this->payment_status === PaymentStatus::Failed;
+    }
+
+    /**
+     * Until when the order waits for the money, in the language of the page or the mail.
+     */
+    public function paymentDueLabel(): ?string
+    {
+        return $this->payment_due_at?->locale(app()->getLocale())->isoFormat('dddd, D MMMM, HH:mm');
+    }
+
+    /**
+     * Where the payment stands, for the panel.
+     */
+    public function paymentLabel(): string
+    {
+        return $this->isExpired() ? 'Wygasło bez wpłaty' : $this->payment_status->label();
+    }
+
+    /**
+     * The pieces from the shelf, counted per variant and in id order, so two orders lock shared variants the same way.
+     * What is made to order takes nothing from the shelf.
+     *
+     * @return Collection<int, int> quantity by variant id
+     */
+    public function shelfPieces(): Collection
+    {
+        return $this->items()->where('is_made_to_order', false)->whereNotNull('product_variant_id')->get()
+            ->groupBy('product_variant_id')
+            ->map(fn (Collection $items) => (int) $items->sum('quantity'))
+            ->sortKeys();
+    }
+
+    /**
      * An amount from this order — its total, delivery, an item — in the currency it was paid in.
      */
     public function money(int $amount): string
@@ -140,6 +188,7 @@ class Order extends Model
             'payment_method' => PaymentMethod::class,
             'payment_status' => PaymentStatus::class,
             'payment_due_at' => 'immutable_datetime',
+            'stock_reserved' => 'boolean',
             'paid_at' => 'datetime',
             'shipped_at' => 'datetime',
             'completed_at' => 'datetime',

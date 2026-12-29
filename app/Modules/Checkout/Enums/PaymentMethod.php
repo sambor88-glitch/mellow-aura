@@ -23,16 +23,20 @@ enum PaymentMethod: string
      * account takes euro is still open (MA-124).
      *
      * Without an operator (services.przelewy24.enabled, MA-359) only the ways Kasia confirms herself are left: BLIK to her
-     * phone, once its number is in the panel, and a bank transfer. Neither takes euro, so an English page has none.
+     * phone, once its number is in the panel, and a bank transfer, once the account is there. Neither takes euro, so an
+     * English page has none; the checkout then says that ordering is not open yet.
      *
      * @return list<self>
      */
     public static function for(string $currency): array
     {
         if (! self::online()) {
-            return $currency === 'PLN'
-                ? [...(filled(app(Settings::class)->get('blik_phone')) ? [self::PhoneTransfer] : []), self::BankTransfer]
-                : [];
+            $settings = app(Settings::class);
+
+            return $currency !== 'PLN' ? [] : [
+                ...(filled($settings->get('blik_phone')) ? [self::PhoneTransfer] : []),
+                ...(filled($settings->get('company_bank_account')) ? [self::BankTransfer] : []),
+            ];
         }
 
         return match ($currency) {

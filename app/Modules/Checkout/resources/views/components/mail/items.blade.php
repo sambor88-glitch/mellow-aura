@@ -1,4 +1,4 @@
-@props(['order', 'items', 'subtotal', 'shippingLabel'])
+@props(['order', 'items', 'subtotal', 'shippingLabel', 'kind' => 'shop'])
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse;">
     @foreach ($items as $item)
         <tr>
@@ -22,10 +22,12 @@
         <td style="padding: 12px 0 2px; border-top: 1px solid #E2D7C7; font-size: 14px; color: #726456;">{{ __('checkout::mail.items.subtotal') }}</td>
         <td align="right" style="padding: 12px 0 2px 16px; border-top: 1px solid #E2D7C7; white-space: nowrap; font-size: 14px; color: #2F2620;">{{ $order->money($subtotal) }}</td>
     </tr>
-    <tr>
-        <td style="padding: 2px 0; font-size: 14px; color: #726456;">{{ __('checkout::mail.items.delivery') }} · {{ $shippingLabel }}</td>
-        <td align="right" style="padding: 2px 0 2px 16px; white-space: nowrap; font-size: 14px; color: #2F2620;">{{ $order->shipping_gross > 0 ? $order->money($order->shipping_gross) : __('checkout::mail.items.free') }}</td>
-    </tr>
+    @if ($kind === 'shop')
+        <tr>
+            <td style="padding: 2px 0; font-size: 14px; color: #726456;">{{ __('checkout::mail.items.delivery') }} · {{ $shippingLabel }}</td>
+            <td align="right" style="padding: 2px 0 2px 16px; white-space: nowrap; font-size: 14px; color: #2F2620;">{{ $order->shipping_gross > 0 ? $order->money($order->shipping_gross) : __('checkout::mail.items.free') }}</td>
+        </tr>
+    @endif
     <tr>
         <td style="padding: 10px 0 0; font-size: 16px; color: #2F2620;"><strong>{{ __('checkout::mail.items.total') }}</strong></td>
         <td align="right" style="padding: 10px 0 0 16px; white-space: nowrap; font-family: Georgia, 'Times New Roman', serif; font-size: 20px; color: #2F2620;">{{ $order->money($order->total_gross) }}</td>

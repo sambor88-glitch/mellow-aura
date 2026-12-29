@@ -96,7 +96,7 @@ class OrderController extends Controller
     /** „Wpłata doszła” on an order paid by bank transfer or BLIK to phone (MA-216, MA-359). Any other way to pay is confirmed by its gateway. */
     public function paid(Request $request, Order $order, ConfirmManualPayment $confirm): RedirectResponse
     {
-        abort_unless($order->payment_method->isManual() && $order->payment_status !== PaymentStatus::Failed, 403);
+        abort_unless($order->payment_method->isManual(), 403);
 
         return to_route('admin.orders.show', $order)->with('panel_status', $confirm($order, $request->user())
             ? 'Opłacone — klient dostanie maila z potwierdzeniem.'
