@@ -2,26 +2,16 @@
 Thank you for your order
 
 {!! $mailTexts->text('order_awaiting_payment', 'intro', ['numer' => $order->number]) !!} Once it arrives, you’ll get a second e-mail confirming I’ve accepted your order. That is when our contract is made.
-@if ($bankTransfer)
-
-BANK TRANSFER DETAILS
-Amount: {{ $order->money($order->amountDue()) }}
-Reference: {!! $order->number !!}
-@if ($bankTransfer['account'])
-Account: {!! $bankTransfer['account'] !!}
-@endif
-@if ($bankTransfer['recipient'])
-Recipient: {!! $bankTransfer['recipient'] !!}
-@endif
-{!! $parcel ? 'I’ll send your parcel once the transfer arrives.' : 'I’ll send the PDF once the transfer arrives.' !!}
-@endif
+@include('checkout::mail.partials.transfer-text')
 
 YOUR ORDER
 @include('checkout::mail.partials.items-text')
 
-DELIVERY AND PAYMENT
+{!! $kind === 'shop' ? 'DELIVERY AND PAYMENT' : 'PAYMENT' !!}
+@if ($kind === 'shop')
 {!! $shippingLabel !!}
 {!! $delivery !!}
+@endif
 {!! $order->name !!} · {!! $order->phone !!}
 Payment: {!! $order->payment_method->title() !!}
 

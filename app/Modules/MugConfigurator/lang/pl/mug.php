@@ -41,6 +41,7 @@ return [
     'add' => 'Dodaj do koszyka',
     // :time from the panel (text_blik_time); without it the line says only how to pay.
     'pay' => 'zapłacisz w :time',
+    'pay_phone' => 'płatność na telefon z aplikacji banku',
     'pay_plain' => 'płatność kodem z aplikacji banku',
     'free_from' => 'wysyłka gratis od :price',
     'bulk' => 'Zamawiasz więcej?',

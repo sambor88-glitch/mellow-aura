@@ -7,5 +7,5 @@
 return [
     'parcel_locker' => ['label' => 'InPost parcel locker', 'note' => 'In Poland, 1–2 working days'],
     'courier' => ['label' => 'InPost courier', 'note' => 'In Poland, to your door, 1 day'],
-    'studio_pickup' => ['label' => 'Pickup at the studio', 'note' => 'Kraków, by appointment'],
+    'studio_pickup' => ['label' => 'Personal pickup', 'note' => 'Kraków, by appointment'],
 ];

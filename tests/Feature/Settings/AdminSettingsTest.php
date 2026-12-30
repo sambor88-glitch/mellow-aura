@@ -53,7 +53,7 @@ class AdminSettingsTest extends TestCase
 
         $this->assertSame(35000, Setting::find('free_shipping_threshold')->value);
         $this->assertSame(
-            [['parcel_locker', 'InPost Paczkomat', 1499], ['courier', 'Kurier InPost', 2200], ['studio_pickup', 'Odbiór w pracowni', 0]],
+            [['parcel_locker', 'InPost Paczkomat', 1499], ['courier', 'Kurier InPost', 2200], ['studio_pickup', 'Odbiór osobisty', 0]],
             collect(Setting::find('shipping_methods')->value)->map(fn (array $method) => [$method['code'], $method['label'], $method['price_gross']])->all(),
         );
 
@@ -111,7 +111,7 @@ class AdminSettingsTest extends TestCase
     {
         $this->actingAs($this->owner)
             ->get('/panel/ustawienia')
-            ->assertSeeInOrder(['Dane firmy — do regulaminu i dla operatora płatności', 'Firma z CEIDG', 'NIP', 'REGON', 'Adres firmy i do doręczeń', 'Adres do zwrotów albo Paczkomat']);
+            ->assertSeeInOrder(['Dane sprzedawcy — do regulaminu i płatności', 'Imię i nazwisko albo nazwa firmy', 'NIP', 'REGON', 'Numer do BLIK-a na telefon', 'Ile dni czekasz na wpłatę', 'Adres sprzedawcy i odbioru osobistego', 'Adres do zwrotów albo Paczkomat']);
 
         $this->put('/panel/ustawienia/firma', [
             'company_name' => ' MellowAura Katarzyna Samborska ',
@@ -120,23 +120,29 @@ class AdminSettingsTest extends TestCase
             'company_address' => 'ul. Wirtualna 1, 00-001 Warszawa',
             'return_address' => 'Paczkomat KRA01M',
             'company_bank_account' => 'PL 61 1090 1014 0000 0712 1981 2874',
+            'blik_phone' => '+48 600-100-200',
+            'payment_due_days' => '5',
             'company_vat_note' => '',
             'payment_operator' => 'PayPro S.A. (Przelewy24)',
         ])
             ->assertRedirect('/panel/ustawienia#firma')
-            ->assertSessionHas('panel_status', 'Dane firmy zapisane. Regulamin i stopka już je pokazują.');
+            ->assertSessionHas('panel_status', 'Dane sprzedawcy zapisane. Regulamin i stopka już je pokazują.');
 
         $this->assertSame(
             ['MellowAura Katarzyna Samborska', '1111111111', '123456789', '61 1090 1014 0000 0712 1981 2874', null],
             collect(['company_name', 'company_nip', 'company_regon', 'company_bank_account', 'company_vat_note'])->map(fn (string $key) => Setting::find($key)->value)->all(),
         );
+        $this->assertSame('600 100 200', Setting::find('blik_phone')->value);
+        $this->assertSame('5', Setting::find('payment_due_days')->value);
         $this->get('/sklep')->assertSee('Katarzyna Samborska · NIP 1111111111');
 
-        $this->put('/panel/ustawienia/firma', ['company_nip' => '1234567890', 'company_regon' => '12345', 'company_bank_account' => '12 3456'])
+        $this->put('/panel/ustawienia/firma', ['company_nip' => '1234567890', 'company_regon' => '12345', 'company_bank_account' => '12 3456', 'blik_phone' => '600 100', 'payment_due_days' => '30'])
             ->assertSessionHasErrorsIn('firma', [
                 'company_nip' => 'Ten NIP się nie zgadza — sprawdź cyfry z CEIDG',
                 'company_regon' => 'REGON ma 9 albo 14 cyfr',
                 'company_bank_account' => 'Numer rachunku ma 26 cyfr — sprawdź, czy żadna nie uciekła',
+                'blik_phone' => 'Numer do BLIK-a ma 9 cyfr, np. 600 100 200',
+                'payment_due_days' => 'Wpisz liczbę dni od 1 do 14',
             ]);
     }
 

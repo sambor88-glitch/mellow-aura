@@ -3,6 +3,7 @@
 namespace App\Modules\Workshops\Actions;
 
 use App\Modules\Checkout\Actions\ChangeOrderStatus;
+use App\Modules\Checkout\Actions\CloseUnpaidOrder;
 use App\Modules\Checkout\Enums\OrderStatus;
 use App\Modules\Gifts\Actions\RestoreVoucherBalance;
 use App\Modules\Gifts\Actions\ReturnVoucher;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\Mail;
  */
 class CancelBooking
 {
-    public function __construct(private ChangeOrderStatus $changeOrderStatus, private ReturnVoucher $returnVoucher, private RestoreVoucherBalance $restoreVoucherBalance) {}
+    public function __construct(private ChangeOrderStatus $changeOrderStatus, private ReturnVoucher $returnVoucher, private RestoreVoucherBalance $restoreVoucherBalance, private CloseUnpaidOrder $closeUnpaidOrder) {}
 
     /**
      * @param  bool  $notify  send her the cancellation mail; only a confirmed booking gets one, since an overbooked one
@@ -64,6 +65,8 @@ class CancelBooking
                 }
             } else {
                 $this->restoreVoucherBalance->abandoned($order);
+                // After the commit: a payment locks the order before the date, so never the other way round.
+                DB::afterCommit(fn () => ($this->closeUnpaidOrder)($order));
             }
 
             if ($notify && $was === BookingStatus::Confirmed) {

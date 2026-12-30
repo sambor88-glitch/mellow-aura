@@ -40,11 +40,20 @@ sitemap, schema-org. Powiadomienia push panelu (MA-345) bez paczki — szyfrowan
 bo `minishlink/web-push` wymaga Guzzle 7, a Laravel 13 ma Guzzle 8. Serwer na Forge, przed nim Cloudflare. PHP 8.4 lokalnie i na serwerze.
 Bez Next.js, Astro i WooCommerce — uzasadnienie w planie, punkt 3.
 
-Płatności tylko przez Przelewy24 (BLIK, karta, szybki przelew) plus przelew tradycyjny. **Bez Stripe** — decyzja Macieja.
-Stripe usunięty (MA-167). Bramka `Payments\Gateways\Przelewy24Gateway` (rejestracja, BLIK kodem, strona P24,
-powiadomienie z podpisem i `transaction/verify`) jest w kodzie, ale nie była jeszcze uruchomiona na sandboxie — konto P24
-czeka na JDG Kasi (MA-26, MA-98). Bez kluczy płaci `Payments\Gateways\TestGateway`, który nie działa na produkcji —
-dlatego strona nie przejdzie na `mellow-aura.com` (`APP_ENV=production`), dopóki bramka nie przejdzie testów w sandboxie.
+Kasia sprzedaje **bez JDG i nie będzie jej zakładać** — decyzja Macieja 29.12.2026. To działalność nierejestrowana
+(art. 5 Prawa przedsiębiorców), więc nie proponuj rejestracji firmy, NIP-u, REGON-u ani umowy z operatorem jako kroku do startu.
+Cała sprzedaż w kwartale (sklep, warsztaty, wypał, SumUp) musi zmieścić się w limicie: 10 813,50 zł w 2026, 11 137,50 zł od 1.01.2027.
+Pilnuje go licznik w panelu (MA-360).
+
+Płatności bez operatora (MA-359): **BLIK na telefon** na numer z panelu i **przelew tradycyjny**. Klientka płaci sama po złożeniu
+zamówienia, a Kasia potwierdza wpłatę w panelu („Wpłata doszła”, `Checkout\Actions\ConfirmManualPayment`). Obsługuje to
+`Payments\Gateways\ManualGateway`, działa też na produkcji. Zamówienie ma termin zapłaty `orders.payment_due_at`
+(liczba dni z panelu, `payment_due_days`); do tego czasu sztuki są zarezerwowane, a ze stanu schodzą dopiero po potwierdzeniu wpłaty.
+Bez numeru w panelu (`blik_phone`) kasa pokazuje sam przelew. Numeru, adresu i rachunku nie wpisujemy do repozytorium.
+**Bez Stripe** — decyzja Macieja, usunięty w MA-167. Kod Przelewy24 (`Przelewy24Gateway`, BLIK kodem, karta, szybki przelew)
+zostaje wyłączony: `PRZELEWY24_ENABLED=false` jest domyślne. Testy bramki włączają ją w `phpunit.xml`. Wyłączonej bramki
+nie usuwaj i nie opisuj klientkom metod, których nie ma — pytaj `PaymentMethod::for` i `PaymentMethod::online`.
+Odbiór osobisty jest pod adresem sprzedawcy z panelu (`company_address`), nie w pracowni. Adres pracowni nadal nigdzie się nie pokazuje.
 
 ## Moduły
 
@@ -151,8 +160,8 @@ Szczegóły w `Plan wdrozenia - dwujezycznosc i sprzedaz UE.dc.html`. Tu zasady,
   na `/en/`. Menu budujemy z konfiguracji per język, nie ukrywamy pozycji CSS-em.
 - Przełącznik języka na stronie bez odpowiednika prowadzi do najbliższej sensownej strony, nigdy na stronę główną.
 - Język podpowiadamy z nagłówka `Accept-Language`, nigdy z adresu IP, i nigdy nie przekierowujemy automatycznie.
-- BLIK istnieje tylko w PLN. Lista metod płatności filtruje się walutą koszyka (`PaymentMethod::for`): PLN to BLIK,
-  Przelewy24, karta i przelew tradycyjny; EUR to karta i Przelewy24. Przelew tradycyjny w euro czeka na konto (MA-124).
+- BLIK istnieje tylko w PLN. Lista metod płatności filtruje się walutą koszyka (`PaymentMethod::for`): PLN to BLIK na telefon
+  i przelew tradycyjny; w EUR bez operatora nie ma żadnej, więc angielska kasa mówi, że zamówienia w euro ruszą później (MA-124).
 - Zamówienie zapisuje `currency` i `locale`. Każdą kwotę zamówienia pokazujesz przez `$order->money($kwota)`,
   nigdy przez gołe `Money::format` — w mailach i w panelu też.
 - Mail do klientki idzie w języku zamówienia (`Checkout\Mail\Concerns\InOrderLanguage`): list ma szablon
@@ -191,7 +200,7 @@ Szczegóły w `Plan wdrozenia - dwujezycznosc i sprzedaz UE.dc.html`. Tu zasady,
 
 ## Zasady, których nie łamiemy
 
-- Stan magazynu zdejmuj dopiero w webhooku potwierdzającym płatność, w transakcji z `lockForUpdate`.
+- Stan magazynu zdejmuj dopiero po potwierdzeniu płatności (Kasia w panelu albo webhook operatora), w transakcji z `lockForUpdate`.
 - Webhook płatności: weryfikuj podpis i loguj każde wywołanie.
 - Kwoty jako grosze w liczbach całkowitych albo `decimal(10,2)` — nigdy float.
 - Pozycja zamówienia kopiuje cenę, napis i kolor z konfiguratora, a nie tylko klucze obce.
@@ -303,8 +312,8 @@ npm install && npm run dev        # Vite na Macu, nie w kontenerze
   Nie zakładaj drugiej strony stagingu.
 - Hasło: `Shared\Http\Middleware\ProtectStaging` (MA-168), zmienne `STAGING_USER` (domyślnie `mellowaura`) i `STAGING_PASSWORD`.
   Bez hasła przechodzą tylko `/up` i powiadomienie Przelewy24 `/przelewy24/powiadomienie` (`ProtectStaging::OPEN`).
-- Bez kluczy bramki płatności kasa płaci sama: zamówienie od razu ma status „Zapłacone”, pieniądze nie są pobierane.
-  Z kluczami `PRZELEWY24_*` (sandbox: `PRZELEWY24_SANDBOX=true`) płaci `Payments\Gateways\Przelewy24Gateway`.
+- Domyślnie kasa przyjmuje BLIK na telefon i przelew, a wpłatę potwierdza się w panelu. Reszta tego punktu dotyczy tylko
+  `PRZELEWY24_ENABLED=true`: bez kluczy bramki kasa płaci sama (zamówienie od razu „Zapłacone”, pieniądze nie są pobierane). Z kluczami `PRZELEWY24_*` (sandbox: `PRZELEWY24_SANDBOX=true`) płaci `Payments\Gateways\Przelewy24Gateway`.
   Kody BLIK na próbę (`Checkout\Actions\SimulatePayment`): `000000` — bank odrzuca, `111111` — nikt nie potwierdza
   w aplikacji, więc widać ekran `/zamowienie/blik` z licznikiem 2 minut i polem na nowy kod (MA-101).
   `PRZELEWY24_BLIK_ON_SITE=false` — BLIK na stronie P24 zamiast kodu w kasie, dopóki P24 nie włączy BLIK Level 0.

@@ -106,6 +106,7 @@ class Menu
                 ['label' => 'Reklamacje', 'route' => 'admin.complaints.index', 'active' => ['admin.complaints.*'], 'description' => 'Zapis reklamacji z maila, termin 14 dni i odpowiedź z gotowym listem — przy odmowie z oświadczeniem o mediacji.',
                     'count' => fn () => Complaint::query()->open()->count(),
                     'count_label' => 'bez odpowiedzi'],
+                ['label' => 'Limit sprzedaży', 'route' => 'admin.sales-limit.index', 'active' => ['admin.sales-limit.*'], 'description' => 'Ile sprzedałaś w tym kwartale i ile zostało do limitu działalności nierejestrowanej. Tu dopiszesz sprzedaż poza sklepem.'],
             ]],
             ['label' => 'Oferta', 'sections' => [
                 ['label' => 'Produkty', 'route' => 'admin.products.index', 'active' => ['admin.products.*'], 'description' => 'Nazwy, rozmiary, ceny, stany i zdjęcia.'],

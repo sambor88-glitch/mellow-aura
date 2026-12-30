@@ -18,7 +18,7 @@ const START = [
     '/panel/produkty/ustawienia', '/panel/odstapienia', '/panel/reklamacje', '/panel/zamowienia', '/panel/tresci',
     '/panel/uslugi', '/panel/zdjecia-stron', '/panel/zamowienia-indywidualne', '/panel/klienci', '/panel/wypaly',
     '/panel/wypaly/zgloszenia', '/panel/karty-wyboru', '/panel/prezenty', '/panel/niewyslane-maile',
-    '/panel/kubek-z-napisem', '/panel/google', '/panel/maile', '/panel/ustawienia', '/panel/warsztaty',
+    '/panel/kubek-z-napisem', '/panel/google', '/panel/limit-sprzedazy', '/panel/maile', '/panel/ustawienia', '/panel/warsztaty',
 ];
 const MAX_PAGES = 90;
 

@@ -39,7 +39,7 @@ final class OrderSearch implements SearchProvider
                 route: 'admin.orders.show',
                 detail: collect([
                     $order->name,
-                    $order->payment_status === PaymentStatus::Paid ? $order->status->label() : $order->payment_status->label(),
+                    $order->payment_status === PaymentStatus::Paid ? $order->status->label() : $order->paymentLabel(),
                     $order->created_at?->format('j.m.Y'),
                 ])->filter()->join(' · '),
                 meta: $order->money($order->total_gross),

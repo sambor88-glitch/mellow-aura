@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseBlikToPhone, confirmPayment } from './manual-payment.js';
 
 // Money paths around amount vouchers and the panel (MA-263): a voucher pays the whole checkout or a part of it
 // with BLIK on top (MA-211), pays a workshop booking that Kasia moves to another date (MA-210) and then cancels,
@@ -249,19 +250,19 @@ test('a voucher pays a part and BLIK the rest', async ({ page }, testInfo) => {
         await expect(page.getByText('cały idzie na to zamówienie')).toBeVisible();
         await expect(page.getByText('Voucher pokrywa całość — nic nie dopłacasz.')).toBeHidden();
 
-        await page.locator('input[name="payment_method"][value="blik"]').check({ force: true });
-        await page.locator('#blik_code').fill('123456');
+        await chooseBlikToPhone(page);
         await expectNoSideScroll(page);
 
         const pay = page.locator('form[action$="/zamowienie"] button[type="submit"]');
-        await expect(pay).toHaveText(/Płacę \d+(,\d{2})?\s*zł/);
+        await expect(pay).toHaveText(/Zamawiam i płacę \d+(,\d{2})?\s*zł/);
         await pay.click();
 
         orderNumber = await confirmedOrderNumber(page);
         expect(flat(await page.locator('main').innerText())).toContain(`Z vouchera ${zl(2000)}`);
     });
 
-    await test.step('the panel shows the voucher spent on this order', async () => {
+    await test.step('the money comes and the panel shows the voucher spent on this order', async () => {
+        await confirmPayment(page, orderNumber);
         const card = await voucherCard(page, code);
         expect(flat(await card.innerText())).toContain(`Saldo ${zl(0)} z ${zl(2000)}`);
         await expect(card).toContainText('Wykorzystany');

@@ -41,7 +41,7 @@ class PanelMenuTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder([
                 'Na dziś',
-                'Sprzedaż', 'Zamówienia', 'Zamówienia indywidualne', 'Klienci', 'Odstąpienia', 'Reklamacje',
+                'Sprzedaż', 'Zamówienia', 'Zamówienia indywidualne', 'Klienci', 'Odstąpienia', 'Reklamacje', 'Limit sprzedaży',
                 'Oferta', 'Produkty', 'Kategorie', 'Kubek z napisem', 'Prezenty i zestawy', 'Warsztaty', 'Wypały', 'Usługi',
                 'Strona', 'Treści', 'Zdjęcia stron', 'Google', 'Maile', 'Certyfikat unikatu',
                 'Ustawienia', 'Ustawienia', 'Powiadomienia', 'Konta', 'Niewysłane maile',

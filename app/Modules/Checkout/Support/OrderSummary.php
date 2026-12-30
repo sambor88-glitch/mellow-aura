@@ -2,7 +2,6 @@
 
 namespace App\Modules\Checkout\Support;
 
-use App\Modules\Checkout\Enums\PaymentMethod;
 use App\Modules\Checkout\Models\Order;
 use App\Modules\Checkout\Models\OrderItem;
 use App\Modules\Settings\Settings;
@@ -14,7 +13,7 @@ use Illuminate\Support\Collection;
  */
 class OrderSummary
 {
-    public function __construct(private Settings $settings, private ShippingMethods $shipping) {}
+    public function __construct(private Settings $settings, private ShippingMethods $shipping, private TransferDetails $transfer) {}
 
     /**
      * @return array{
@@ -23,7 +22,8 @@ class OrderSummary
      *     missing: Collection<int, OrderItem>,
      *     refund: int,
      *     nothingLeft: bool,
-     *     bankTransfer: ?array{account: ?string, recipient: ?string},
+     *     transfer: array<string, array{shown: string, copy: string}>,
+     *     kind: 'shop'|'workshop'|'custom_order',
      *     subtotal: int,
      *     shippingLabel: string,
      *     parcel: bool,
@@ -48,9 +48,14 @@ class OrderSummary
             // What comes back for the pieces someone else bought first; the whole payment when nothing is left to send.
             'refund' => $nothingLeft ? $order->total_gross : (int) $missing->sum(fn (OrderItem $item) => $item->unit_price_gross * $item->missing_quantity),
             'nothingLeft' => $nothingLeft,
-            'bankTransfer' => $order->payment_method === PaymentMethod::BankTransfer
-                ? ['account' => $this->settings->get('company_bank_account'), 'recipient' => $this->settings->get('company_name')]
-                : null,
+            // Where to send the money for a BLIK to phone or a bank transfer; empty when an operator takes it.
+            'transfer' => $this->transfer->for($order),
+            // A seat on a workshop and a payment for a custom order are no parcel and no PDF.
+            'kind' => match (true) {
+                $order->workshopBooking()->exists() => 'workshop',
+                $order->customOrderPayment()->exists() => 'custom_order',
+                default => 'shop',
+            },
             'subtotal' => (int) $items->sum(fn (OrderItem $item) => $item->total()),
             'shippingLabel' => $this->shipping->label($order->shipping_method),
             'parcel' => $order->sendsParcel(),

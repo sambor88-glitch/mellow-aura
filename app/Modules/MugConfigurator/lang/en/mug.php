@@ -39,6 +39,7 @@ return [
     'glaze' => 'Inside colour',
     'add' => 'Add to basket',
     'pay' => '',
+    'pay_phone' => '',
     'pay_plain' => '',
     'free_from' => '',
     'bulk' => 'Ordering more?',

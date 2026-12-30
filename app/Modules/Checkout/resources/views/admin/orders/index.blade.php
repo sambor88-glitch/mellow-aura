@@ -46,8 +46,8 @@
             @foreach ($orders as $order)
                 @php
                     [$chip, $chipClass] = match (true) {
-                        $order->payment_status === PaymentStatus::Failed => ['Nieudana płatność', 'bg-alert text-error'],
-                        $order->payment_status === PaymentStatus::Pending => ['Czeka na płatność', 'bg-linen text-label'],
+                        $order->payment_status === PaymentStatus::Failed => [$order->paymentLabel(), 'bg-alert text-error'],
+                        $order->payment_status === PaymentStatus::Pending => [$order->payment_due_at ? 'Czeka na wpłatę do '.$order->payment_due_at->format('j.m') : 'Czeka na płatność', 'bg-linen text-label'],
                         $order->withdrawals->whereNull('handled_at')->isNotEmpty() => ['Odstąpienie od umowy', 'bg-alert text-error'],
                         $order->items->contains(fn ($item) => $item->missing_quantity > 0) => ['Problem: brak sztuki', 'bg-alert text-error'],
                         default => [$order->status->label(), $order->status->chipClass()],
@@ -68,6 +68,9 @@
                     </div>
                     <div class="min-w-0 flex-[1_1_200px]">
                         <div class="text-[14.5px] text-ink">{{ $order->name }}</div>
+                        @if ($unpaid)
+                            <div class="mt-0.5 text-[12.5px] text-label">{{ $order->payment_method->label() }}</div>
+                        @endif
                         <div class="mt-0.5 text-[12.5px] text-label">{{ $order->items->map(fn ($item) => $item->product_name.($item->variant_label === '' ? '' : ' ('.$item->variant_label.')').' × '.$item->quantity)->join(', ') }}</div>
                         @if ($late)
                             <div class="mt-1 text-[12.5px] text-error">Termin wysyłki minął {{ $wait->deadline($order)->format('j.m') }}</div>

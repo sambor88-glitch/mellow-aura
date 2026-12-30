@@ -26,6 +26,8 @@
                     Do zobaczenia w pracowni
                 @elseif ($overbooked)
                     Przepraszam — termin się zapełnił
+                @elseif ($awaited)
+                    Trzymam dla Ciebie miejsce
                 @else
                     Czekam na potwierdzenie płatności
                 @endif
@@ -37,11 +39,20 @@
                 @elseif ($overbooked)
                     Płatność za zapis {!! $number !!} przyszła, gdy ostatnie miejsce na {{ $when }} zajęła już inna osoba.
                     Napiszę do Ciebie: zwrócę {{ $order->vouchers_gross > 0 ? 'wpłatę, a kwotę z vouchera oddam na voucher,' : 'całą wpłatę' }} albo zaproponuję inny termin.
+                @elseif ($awaited)
+                    {{ $order->items->first()?->product_name }}, <time datetime="{{ $date->starts_at->toIso8601String() }}">{{ $when }}</time> — miejsca: {{ $booking->seats }}.
+                    Zapis {!! $number !!} czeka na Twoją wpłatę do {{ $booking->expires_at->locale('pl')->isoFormat('ddd[.] D MMMM, HH:mm') }}. Gdy ją zobaczę, potwierdzę miejsce mailem na {{ $order->email }}.
+                    @if ($order->vouchers_gross > 0)
+                        Voucher pokrywa {{ $order->money($order->vouchers_gross) }}, więc wysyłasz tylko resztę.
+                    @endif
                 @else
                     Czekam, aż bank potwierdzi płatność. Zwykle trwa to kilka sekund. Miejsce na {{ $when }} czeka na Ciebie — zapis {!! $number !!}.
                     <a href="{{ route('workshops.booking.confirmation') }}" class="mt-2 block text-graphite underline underline-offset-4 hover:text-ink">Sprawdź jeszcze raz</a>
                 @endif
             </p>
+            @if ($awaited)
+                @include('checkout::transfer-details', ['order' => $order])
+            @endif
             @if ($confirmed && $location)
                 <p class="mx-auto mb-8 max-w-[50ch] text-[15px] leading-[1.65] text-muted">Pracownia: {{ $location }}. Dokładny adres dostaniesz mailem.</p>
             @endif

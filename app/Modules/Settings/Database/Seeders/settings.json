@@ -38,7 +38,7 @@
             },
             {
                 "code": "studio_pickup",
-                "label": "Odbiór w pracowni",
+                "label": "Odbiór osobisty",
                 "note": "Kraków, po umówieniu",
                 "price_gross": 0,
                 "price_eur": 0
@@ -132,6 +132,14 @@
     {
         "key": "company_bank_account",
         "value": null
+    },
+    {
+        "key": "blik_phone",
+        "value": null
+    },
+    {
+        "key": "payment_due_days",
+        "value": "3"
     },
     {
         "key": "company_vat_note",
@@ -451,7 +459,7 @@
             },
             {
                 "question": "Czy mogę zapłacić BLIK-iem?",
-                "answer": "Tak, BLIK jest pierwszą opcją w koszyku — wpisujesz sześciocyfrowy kod z aplikacji banku i zamówienie jest opłacone od razu. Poza tym: Przelewy24, karta i zwykły przelew."
+                "answer": "Tak, BLIK-iem na telefon. Po złożeniu zamówienia dostajesz numer, kwotę i tytuł, a wpłatę zlecasz w aplikacji swojego banku. Możesz też zapłacić zwykłym przelewem. Potwierdzam wpłatę mailem."
             },
             {
                 "question": "Ceramika do zmywarki i mikrofalówki?",

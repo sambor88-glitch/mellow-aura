@@ -9,7 +9,8 @@ use LogicException;
 /**
  * Takes sold pieces off the shelf once a payment is confirmed — never when the customer clicks
  * „Płacę”, or abandoned checkouts would empty the shelf. It runs inside the payment's transaction
- * and locks the variant row, so two payments for the last one-off can't both take it.
+ * and locks the variant row, so two payments for the last one-off can't both take it. Pieces reserved for other orders
+ * (MA-359) are not up for taking; the order's own reservation is released just before.
  */
 class DecrementStock
 {
@@ -30,7 +31,7 @@ class DecrementStock
             return 0;
         }
 
-        $taken = min($variant->stock, $quantity);
+        $taken = min($variant->available(), $quantity);
         $variant->update(['stock' => $variant->stock - $taken]);
 
         return $quantity - $taken;

@@ -49,12 +49,12 @@ class PlaceOrderTest extends TestCase
         $this->post('/zamowienie', $this->form(['expected_total' => 25500]))->assertRedirect('/zamowienie/potwierdzenie');
 
         $order = Order::sole();
-        $this->assertSame('wersja 0.2 z 16 września 2026', $order->terms_version);
+        $this->assertSame('wersja 0.3 z 29 grudnia 2026', $order->terms_version);
         $this->assertSame('2026-11-20 17:40', $order->terms_accepted_at->format('Y-m-d H:i'));
 
         $this->actingAs(User::factory()->create())
             ->get('/panel/zamowienia/'.$order->number)
-            ->assertSee('Regulamin zaakceptowany: wersja 0.2 z 16 września 2026, 20.11.2026, 17:40');
+            ->assertSee('Regulamin zaakceptowany: wersja 0.3 z 29 grudnia 2026, 20.11.2026, 17:40');
     }
 
     public function test_paying_saves_the_order_with_copies_of_names_and_prices(): void

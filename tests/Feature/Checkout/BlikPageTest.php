@@ -182,7 +182,7 @@ class BlikPageTest extends TestCase
      */
     private function przelewy24(array $overrides = []): void
     {
-        config(['services.przelewy24' => ['merchant_id' => '11111', 'pos_id' => '', 'crc' => 'crc-key', 'api_key' => 'api-key', 'sandbox' => true, 'blik_on_site' => true, ...$overrides]]);
+        config(['services.przelewy24' => ['enabled' => true, 'merchant_id' => '11111', 'pos_id' => '', 'crc' => 'crc-key', 'api_key' => 'api-key', 'sandbox' => true, 'blik_on_site' => true, ...$overrides]]);
     }
 
     private function cartWithAVase(): ProductVariant

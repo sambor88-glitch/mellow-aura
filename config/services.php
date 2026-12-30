@@ -37,6 +37,8 @@ return [
 
     // Przelewy24 (Payments\Gateways\Przelewy24Gateway). Without the merchant id, CRC and API key the shop pays itself.
     'przelewy24' => [
+        // Off by default (MA-359): Kasia has no registered business, so the shop takes BLIK to her phone and bank transfers.
+        'enabled' => (bool) env('PRZELEWY24_ENABLED', false),
         'merchant_id' => env('PRZELEWY24_MERCHANT_ID'),
         'pos_id' => env('PRZELEWY24_POS_ID'),
         'crc' => env('PRZELEWY24_CRC'),

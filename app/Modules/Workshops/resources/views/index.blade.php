@@ -2,9 +2,10 @@
 @use('App\Modules\Content\Support\PagePhotos')
 @use('App\Modules\Shared\Support\Money')
 @use('App\Modules\Shared\Support\Seo')
-@use('App\Modules\Workshops\Http\Controllers\BookingController')
+@use('App\Modules\Workshops\Support\SeatPayment')
 @use('App\Modules\Workshops\Support\WorkshopTypes')
 @use('Illuminate\Support\Str')
+@use('App\Modules\Workshops\Http\Controllers\BookingController')
 @php
     // The topic name matches the contact form's list from the panel; if it is renamed, the form simply opens without it.
     $contactUrl = route('content.contact', ['temat' => 'Warsztaty i terminy']);
@@ -26,10 +27,14 @@
         $lead ? Str::before($lead, '. ').(str_contains($lead, '. ') ? '.' : '') : null,
         $workshops->isNotEmpty() ? Str::ucfirst($workshops->map(fn (array $workshop) => Str::lcfirst(trim($workshop['name'])))->join(', ')).'.' : null,
     ])->filter()->join(' '));
-    $payWith = collect(BookingController::paymentMethods())->map(fn (PaymentMethod $method) => match ($method) {
+    // Without an operator (MA-359) a near date takes no bank transfer, so the list is what any of the dates takes.
+    $paymentMethods = $dates->flatMap(fn (array $row) => BookingController::paymentMethods($row['date']))->unique()->values();
+    $payWith = $paymentMethods->map(fn (PaymentMethod $method) => match ($method) {
         PaymentMethod::Blik => 'BLIK-iem',
         PaymentMethod::Card => 'kartą',
         PaymentMethod::OnlineTransfer => 'przez Przelewy24',
+        PaymentMethod::PhoneTransfer => 'BLIK-iem na telefon',
+        PaymentMethod::BankTransfer => 'przelewem',
         default => Str::lower($method->label()),
     });
 @endphp
@@ -119,7 +124,18 @@
                 @if ($dates->isNotEmpty())
                     <section aria-labelledby="workshop-dates" class="mb-14">
                         <h2 id="workshop-dates" class="mb-2 scroll-mt-24 font-serif text-[length:clamp(28px,3.4vw,40px)] font-light">Najbliższe terminy</h2>
-                        <p class="mb-[26px] text-[15.5px] text-muted">Wybierz termin{{ $payWith->isNotEmpty() ? ' i zapłać '.$payWith->join(', ', ' albo ') : '' }} — miejsce jest Twoje od razu.</p>
+                        <p class="mb-[26px] text-[15.5px] text-muted">
+                            @if (PaymentMethod::online())
+                            Wybierz termin{{ $payWith->isNotEmpty() ? ' i zapłać '.$payWith->join(', ', ' albo ') : '' }} — miejsce jest Twoje od razu.
+                            @elseif ($payWith->isEmpty())
+                            Wybierz termin i napisz do mnie — umówimy się na wpłatę i zapiszę Cię sama.
+                            @else
+                            Wybierz termin i zapłać {{ $payWith->join(', ', ' albo ') }} — trzymam miejsce od zapisu, a potwierdzam, gdy wpłata dojdzie.
+                            @if ($paymentMethods->contains(PaymentMethod::BankTransfer))
+                                Przelew przyjmuję najpóźniej {{ SeatPayment::TRANSFER_DAYS_BEFORE }} dni przed warsztatem.
+                            @endif
+                            @endif
+                        </p>
                         @if ($filtered->count() > 1)
                             {{-- Buttons only work with JS, so without it the row is not there at all. On a phone one row swiped sideways. --}}
                             <div x-cloak x-ref="pills" role="group" aria-label="Pokaż terminy warsztatu"
@@ -164,7 +180,7 @@
                 <h2 class="mb-2 font-serif text-[length:clamp(28px,3.4vw,40px)] font-light">Jak się zapisać</h2>
                 <p class="mb-6 max-w-[52ch] text-[15.5px] leading-[1.65] text-muted">
                     @if ($dates->isNotEmpty())
-                        Wybierz termin powyżej i zapłać przy zapisie. Nie widzisz pasującego albo przychodzi większa grupa? Napisz, który warsztat Cię ciekawi i ile osób przyjdzie.
+                        Wybierz termin powyżej i {{ PaymentMethod::online() ? 'zapłać przy zapisie' : 'zapisz się przez stronę' }}. Nie widzisz pasującego albo przychodzi większa grupa? Napisz, który warsztat Cię ciekawi i ile osób przyjdzie.
                     @else
                         Napisz, który warsztat Cię ciekawi i ile osób przyjdzie — ustalimy termin.
                     @endif

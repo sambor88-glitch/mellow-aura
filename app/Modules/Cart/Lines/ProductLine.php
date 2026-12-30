@@ -87,16 +87,16 @@ class ProductLine extends CartLine
 
     public function limit(): int
     {
-        return min($this->variant->stock ?? Cart::MAX_QUANTITY, Cart::MAX_QUANTITY);
+        return min($this->variant->available() ?? Cart::MAX_QUANTITY, Cart::MAX_QUANTITY);
     }
 
     public function limitNotice(): string
     {
-        return match ($this->variant->stock) {
+        return match ($this->variant->available()) {
             null => self::tooManyNotice(),
             0 => __('cart::line.sold_out'),
             1 => __($this->variant->product->is_one_off ? 'cart::line.one_off' : 'cart::line.last_one'),
-            default => __('cart::line.on_shelf', ['count' => $this->variant->stock]),
+            default => __('cart::line.on_shelf', ['count' => $this->variant->available()]),
         };
     }
 

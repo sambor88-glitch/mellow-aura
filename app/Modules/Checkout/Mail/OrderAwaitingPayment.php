@@ -17,7 +17,8 @@ use Illuminate\Mail\Mailables\Envelope;
 
 /**
  * The summary the terms promise right after ordering (§5 ust. 4): what was ordered and that the contract comes
- * with the second mail, once the payment is in. A bank transfer gets the details to pay.
+ * with the second mail, once the payment is in. A BLIK to phone and a bank transfer get
+ * the details to pay and the last day for it (MA-359).
  */
 class OrderAwaitingPayment extends QueuedMail implements HasEditableTexts
 {
@@ -33,7 +34,7 @@ class OrderAwaitingPayment extends QueuedMail implements HasEditableTexts
         return new EditableTexts(
             key: 'order_awaiting_payment',
             label: 'Podsumowanie zamówienia',
-            when: 'Zaraz po złożeniu zamówienia, zanim płatność dojdzie — także przy przelewie tradycyjnym, z danymi do przelewu.',
+            when: 'Zaraz po złożeniu zamówienia, zanim płatność dojdzie — przy BLIK-u na telefon i przelewie z danymi do wpłaty i terminem.',
             lang: 'checkout::mail-texts.order_awaiting_payment',
             placeholders: ['numer' => 'numer zamówienia'],
             locales: ['pl', 'en'],

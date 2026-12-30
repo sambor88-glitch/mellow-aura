@@ -26,6 +26,7 @@ return [
     'add_to_cart' => 'Add to basket',
     // BLIK and free shipping exist only in Poland; an English page leaves them out (see the view).
     'blik' => 'pay in :time with a code from your banking app',
+    'blik_phone' => 'pay by phone transfer from your banking app',
     'blik_plain' => 'pay with a code from your banking app',
     'shipping' => 'Shipping',
     'packing_link' => 'How I pack and ship',

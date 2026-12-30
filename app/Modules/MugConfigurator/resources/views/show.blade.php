@@ -1,3 +1,4 @@
+@use('App\Modules\Checkout\Enums\PaymentMethod')
 @use('App\Modules\Localization\Support\Locales')
 @use('App\Modules\MugConfigurator\Support\MugAnalyticsItem')
 @use('App\Modules\Shared\Support\AnalyticsItem')
@@ -31,7 +32,8 @@
     $closeup = $options->letteringPhotoUrl('closeup');
     $fired = $options->letteringPhotoUrl('fired');
     $freeShipping = $polish ? $settings->get('free_shipping_threshold') : null;
-    $blikTime = $settings->get('text_blik_time');
+    $blikTime = PaymentMethod::online() ? $settings->get('text_blik_time') : null;
+    $showsBlik = $polish && array_intersect(array_column(PaymentMethod::for('PLN'), 'value'), ['blik', 'blik_phone']) !== [];
     $giftChoice = $polish && View::exists('gifts::choice.configurator');
 
     $eyebrow = 'text-[13.5px] font-medium text-graphite';
@@ -195,10 +197,10 @@
                     @include('gifts::choice.configurator', ['sizes' => $sizes, 'startSize' => $startSize, 'money' => $money])
                 @endif
 
-                @if ($polish)
+                @if ($showsBlik)
                     <div class="mt-4 flex items-center gap-2.5 text-[12.5px] text-muted">
                         <span class="rounded-full bg-navy px-2.5 py-[3px] text-[10px] font-semibold text-white">BLIK</span>
-                        <span>{{ $blikTime ? $t('pay', ['time' => $blikTime]) : $t('pay_plain') }}{{ $freeShipping ? ' · '.$t('free_from', ['price' => $money((int) $freeShipping)]) : '' }}</span>
+                        <span>{{ $blikTime ? $t('pay', ['time' => $blikTime]) : $t(PaymentMethod::online() ? 'pay_plain' : 'pay_phone') }}{{ $freeShipping ? ' · '.$t('free_from', ['price' => $money((int) $freeShipping)]) : '' }}</span>
                     </div>
                 @endif
 

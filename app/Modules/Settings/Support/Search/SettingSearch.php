@@ -36,6 +36,8 @@ final class SettingSearch implements SearchProvider
             ['firma-nazwa', 'Firma z CEIDG', 'nazwa firmy jdg dzialalnosc'],
             ['firma-nip', 'NIP', 'firma podatek'],
             ['firma-regon', 'REGON', 'firma'],
+            ['firma-blik', 'Numer do BLIK-a na telefon', 'blik telefon platnosc numer'],
+            ['firma-termin', 'Ile dni czekasz na wpłatę', 'termin platnosci rezerwacja przelew blik'],
             ['firma-rachunek', 'Numer rachunku do przelewów', 'konto bank przelew tradycyjny iban'],
             ['firma-adres', 'Adres firmy i do doręczeń', 'siedziba regulamin'],
             ['firma-zwroty', 'Adres do zwrotów', 'zwrot odstapienie paczkomat'],

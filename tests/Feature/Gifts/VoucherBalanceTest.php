@@ -90,7 +90,7 @@ class VoucherBalanceTest extends TestCase
 
     public function test_a_voucher_that_covers_part_leaves_the_rest_for_przelewy24_and_spends_its_part_on_payment(): void
     {
-        config(['services.przelewy24' => ['merchant_id' => '11111', 'pos_id' => '', 'crc' => 'crc-key', 'api_key' => 'api-key', 'sandbox' => true]]);
+        config(['services.przelewy24' => ['enabled' => true, 'merchant_id' => '11111', 'pos_id' => '', 'crc' => 'crc-key', 'api_key' => 'api-key', 'sandbox' => true]]);
         Http::fake(['https://sandbox.przelewy24.pl/api/v1/transaction/register' => Http::response(['data' => ['token' => 'TOKEN-1'], 'responseCode' => 0])]);
         $small = $this->voucher(5000);
         $other = $this->voucher(5000);
@@ -136,7 +136,7 @@ class VoucherBalanceTest extends TestCase
 
     public function test_two_orders_with_the_same_code_never_spend_more_than_its_balance(): void
     {
-        config(['services.przelewy24' => ['merchant_id' => '11111', 'pos_id' => '', 'crc' => 'crc-key', 'api_key' => 'api-key', 'sandbox' => true]]);
+        config(['services.przelewy24' => ['enabled' => true, 'merchant_id' => '11111', 'pos_id' => '', 'crc' => 'crc-key', 'api_key' => 'api-key', 'sandbox' => true]]);
         Http::fake(['https://sandbox.przelewy24.pl/api/v1/transaction/register' => Http::response(['data' => ['token' => 'TOKEN-1'], 'responseCode' => 0])]);
         $voucher = $this->voucher(20000);
 

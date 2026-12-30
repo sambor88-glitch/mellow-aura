@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { BLIK_PHONE, chooseBlikToPhone, confirmPayment } from './manual-payment.js';
 
 // The whole purchase in a real browser, as a customer and then as Kasia in the panel:
-// shop → product → checkout with BLIK and a gift message (TestGateway pays at once) → confirmation → empty cart
-// → panel order „Opłacone” with the gift message to print → „Wysłane” → three mails to the customer in the log.
+// shop → product → checkout with BLIK to phone and a gift message → confirmation with the number to pay to → empty cart
+// → Kasia marks the money in the panel → „Opłacone” with the gift message to print → „Wysłane” → three mails to the customer in the log.
 
 const logFile = new URL('../../storage/logs/laravel.log', import.meta.url);
 
@@ -115,15 +116,15 @@ test('a customer buys a product and Kasia ships it', async ({ page }, testInfo) 
     let orderNumber;
     const giftMessage = 'Wszystkiego dobrego, Olu!\n— Marta';
 
-    await test.step('checkout with BLIK and a parcel locker, the code typed last', async () => {
+    await test.step('checkout with BLIK to phone and a parcel locker', async () => {
         await page.goto('/zamowienie');
         await expectNoSideScroll(page);
 
         const pay = page.locator('form[action$="/zamowienie"] button[type="submit"]');
 
-        await page.locator('input[name="payment_method"][value="blik"]').check({ force: true });
+        await chooseBlikToPhone(page);
 
-        // The BLIK code lives 2 minutes: an empty form leads to the first field, never to the code (MA-218).
+        // An empty form leads to the first field (MA-218).
         await pay.click();
         await expect(page.locator('[name="email"]')).toBeFocused();
         expect(new URL(page.url()).pathname).toBe('/zamowienie');
@@ -166,26 +167,22 @@ test('a customer buys a product and Kasia ships it', async ({ page }, testInfo) 
 
         await page.locator('[name="accept_terms"]').check();
 
-        // Contact, delivery and terms are done, so the code is the one thing left.
-        await pay.click();
-        await expect(page.locator('#blik_code')).toBeFocused();
-        await expect(page.locator('#blik_code-check')).toHaveText('Wpisz 6-cyfrowy kod z aplikacji banku');
-
-        // Contact → delivery → payment, and the code right above the pay button, on a phone and a desktop alike.
+        // Contact → delivery → payment → the pay button, on a phone and a desktop alike; no BLIK code to type.
         const top = async (selector) => (await page.locator(selector).first().boundingBox()).y;
-        const blik = await top('#blik_code');
 
         expect(await top('[name="email"]')).toBeLessThan(await top('legend:has-text("Sposób dostawy")'));
         expect(await top('legend:has-text("Sposób dostawy")')).toBeLessThan(await top('legend:has-text("Płatność")'));
-        expect(await top('[name="accept_terms"]')).toBeLessThan(blik);
-        expect(blik).toBeLessThan(await top('form[action$="/zamowienie"] button[type="submit"]'));
+        expect(await top('[name="accept_terms"]')).toBeLessThan(await top('form[action$="/zamowienie"] button[type="submit"]'));
+        await expect(page.locator('#blik_code')).toHaveCount(0);
+        await expect(pay).toHaveText(/Zamawiam i płacę \d+(,\d{2})?\s*zł/);
 
-        await page.locator('#blik_code').fill('123456');
         await expectNoSideScroll(page);
         await pay.click();
 
         await page.waitForURL('**/zamowienie/potwierdzenie');
         await expectNoSideScroll(page);
+        // The number to send the BLIK to, and the order number as the title.
+        await expect(page.locator('main')).toContainText(BLIK_PHONE);
 
         orderNumber = (await page.locator('body').innerText()).match(/MA-\d{4}-\d{4}/)?.[0];
         expect(orderNumber, 'the confirmation shows the order number').toBeTruthy();
@@ -197,15 +194,14 @@ test('a customer buys a product and Kasia ships it', async ({ page }, testInfo) 
         await expect(page.locator('form[action$="/zamowienie"]')).toHaveCount(0);
     });
 
-    await test.step('Kasia sees the paid order in the panel and ships it', async () => {
+    await test.step('Kasia marks the money in the panel and ships the order', async () => {
         await page.goto('/panel');
         await page.locator('[name="email"]').fill(process.env.E2E_ADMIN_EMAIL ?? 'e2e@mellow-aura.test');
         await page.locator('[name="password"]').fill(process.env.E2E_ADMIN_PASSWORD);
         await page.getByRole('button', { name: 'Wejdź do panelu' }).click();
         await expect(page.getByRole('button', { name: 'Wejdź do panelu' })).toHaveCount(0);
 
-        await page.goto(`/panel/zamowienia/${orderNumber}`);
-        await expect(page.locator('main')).toContainText('Opłacone');
+        await confirmPayment(page, orderNumber);
         await expectNoSideScroll(page);
 
         // The gift message, with its line break, and the A6 card to print it on.

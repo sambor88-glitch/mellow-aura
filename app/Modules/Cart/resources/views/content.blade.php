@@ -18,6 +18,7 @@
     $needsDelivery = $cart->needsDelivery();
     // The same list as the checkout: BLIK only in złoty.
     $payments = collect(PaymentMethod::for($currency));
+    $isBlik = fn (PaymentMethod $method) => in_array($method, [PaymentMethod::Blik, PaymentMethod::PhoneTransfer], true);
 @endphp
 <div class="min-h-0 flex-1 overflow-y-auto px-[26px] py-[22px]">
     @forelse ($lines as $line)
@@ -98,10 +99,10 @@
         @endif
         @if ($payments->isNotEmpty())
             <div class="mt-3.5 flex flex-wrap items-center justify-center gap-2.5 text-[11.5px] tracking-[0.1em] text-label uppercase">
-                @if ($payments->contains(PaymentMethod::Blik))
-                    <span class="rounded-full bg-navy px-2.5 py-[3px] text-[10px] font-semibold tracking-[0.08em] text-white">BLIK</span>
-                @endif
-                {!! $payments->reject(fn (PaymentMethod $method) => $method === PaymentMethod::Blik)->map(fn (PaymentMethod $method) => '<span>'.e($method->title()).'</span>')->join('<span aria-hidden="true">&middot;</span>') !!}
+                @foreach ($payments->filter($isBlik) as $method)
+                    <span class="rounded-full bg-navy px-2.5 py-[3px] text-[10px] font-semibold tracking-[0.08em] text-white">{{ $method->title() }}</span>
+                @endforeach
+                {!! $payments->reject($isBlik)->map(fn (PaymentMethod $method) => '<span>'.e($method->title()).'</span>')->join('<span aria-hidden="true">&middot;</span>') !!}
             </div>
         @endif
     </div>

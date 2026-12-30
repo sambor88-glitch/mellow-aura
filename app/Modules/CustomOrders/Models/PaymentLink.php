@@ -2,6 +2,8 @@
 
 namespace App\Modules\CustomOrders\Models;
 
+use App\Modules\Checkout\Enums\PaymentStatus;
+use App\Modules\Checkout\Models\Order;
 use App\Modules\CustomOrders\Enums\PaymentLinkStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -53,6 +55,17 @@ class PaymentLink extends Model
         return $this->status === PaymentLinkStatus::Open
             && $this->expires_at->isFuture()
             && $this->customOrderRequest->status->takesPayments();
+    }
+
+    /**
+     * The order of this link still waiting for money the customer sends herself (MA-359), if there is one.
+     */
+    public function awaitedOrder(): ?Order
+    {
+        return $this->payments->sortByDesc('id')->pluck('order')->first(fn (?Order $order) => $order !== null
+            && $order->payment_method->isManual()
+            && $order->payment_status === PaymentStatus::Pending
+            && ($order->payment_due_at?->isFuture() ?? true));
     }
 
     public function url(): string

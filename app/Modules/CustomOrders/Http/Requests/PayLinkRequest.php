@@ -32,7 +32,8 @@ class PayLinkRequest extends FormRequest
             'blik_code' => $this->container->make(PaymentGateway::class)->takesBlikCode()
                 ? ['exclude_unless:payment_method,'.PaymentMethod::Blik->value, 'required', 'digits:6']
                 : ['exclude'],
-            'accept_terms' => ['accepted'],
+            // An order already waiting for the money was placed with the terms accepted; only its method changes.
+            'accept_terms' => PaymentController::awaitedOrder($this->route('link')) === null ? ['accepted'] : ['exclude'],
         ];
     }
 

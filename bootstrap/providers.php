@@ -14,6 +14,7 @@ use App\Modules\Localization\LocalizationServiceProvider;
 use App\Modules\Monitoring\MonitoringServiceProvider;
 use App\Modules\MugConfigurator\MugConfiguratorServiceProvider;
 use App\Modules\Payments\PaymentsServiceProvider;
+use App\Modules\SalesLimit\SalesLimitServiceProvider;
 use App\Modules\Settings\SettingsServiceProvider;
 use App\Modules\Shared\SharedServiceProvider;
 use App\Modules\Shipping\ShippingServiceProvider;
@@ -40,4 +41,5 @@ return [
     FiringServiceProvider::class,
     CustomersServiceProvider::class,
     MonitoringServiceProvider::class,
+    SalesLimitServiceProvider::class,
 ];

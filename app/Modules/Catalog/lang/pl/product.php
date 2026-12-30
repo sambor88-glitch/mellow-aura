@@ -26,6 +26,7 @@ return [
     'add_to_cart' => 'Dodaj do koszyka',
     // :time from the panel (text_blik_time); without it the line says only how to pay.
     'blik' => 'zapłacisz w :time kodem z aplikacji banku',
+    'blik_phone' => 'zapłacisz przelewem na telefon, z aplikacji banku',
     'blik_plain' => 'zapłacisz kodem z aplikacji banku',
     'shipping' => 'Wysyłka',
     'packing_link' => 'Jak pakuję i wysyłam',

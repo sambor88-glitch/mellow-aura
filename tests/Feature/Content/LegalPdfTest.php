@@ -49,16 +49,16 @@ class LegalPdfTest extends TestCase
         $pdf = app(LegalPdf::class);
 
         $this->assertStringContainsString('Regulamin sklepu internetowego MellowAura', $pdf->termsHtml());
-        $this->assertStringContainsString('Wersja 0.2 z 16 września 2026', $pdf->termsHtml());
+        $this->assertStringContainsString('Wersja 0.3 z 29 grudnia 2026', $pdf->termsHtml());
         $this->assertStringStartsWith('%PDF-', $pdf->terms());
         $this->assertCount(1, Storage::disk('local')->files('legal-pdf'));
 
         $pdf->terms();
         $this->assertCount(1, Storage::disk('local')->files('legal-pdf'));
 
-        Setting::query()->where('key', 'company_nip')->update(['value' => json_encode('1111111111')]);
+        Setting::query()->where('key', 'company_address')->update(['value' => json_encode('ul. Wirtualna 1, 30-001 Kraków')]);
         app(Settings::class)->refresh();
-        $this->assertStringContainsString('NIP 1111111111', $pdf->termsHtml());
+        $this->assertStringContainsString('ul. Wirtualna 1, 30-001 Kraków', $pdf->termsHtml());
 
         $pdf->terms();
         $this->assertCount(2, Storage::disk('local')->files('legal-pdf'));

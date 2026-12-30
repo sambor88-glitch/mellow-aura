@@ -12,13 +12,15 @@ use App\Modules\Gifts\Exceptions\VoucherNotAccepted;
 use App\Modules\Workshops\Enums\BookingStatus;
 use App\Modules\Workshops\Models\WorkshopBooking;
 use App\Modules\Workshops\Models\WorkshopDate;
+use App\Modules\Workshops\Support\SeatPayment;
 use App\Modules\Workshops\Support\WorkshopLine;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Holds the seats and places the order for them in one transaction, with the date locked: two people asking for
  * the last seat at once are counted one after the other, and the second one hears that it is gone.
- * The seats wait WorkshopBooking::HOLD_MINUTES for the payment; ConfirmBooking makes them hers.
+ * The seats wait WorkshopBooking::HOLD_MINUTES for the payment, or as long as the order does for money the customer sends
+ * herself (SeatPayment, MA-359); ConfirmBooking makes them hers.
  *
  * With a voucher code (MA-137) there is nothing to wait for: the voucher is locked and checked, the seats it books are
  * counted, and the voucher is used and the booking confirmed in the same transaction. Its order costs nothing — the
@@ -31,7 +33,7 @@ use Illuminate\Support\Facades\DB;
  */
 class PlaceBooking
 {
-    public function __construct(private PlaceOrder $placeOrder, private RedeemVoucher $redeemVoucher, private MarkOrderPaid $markOrderPaid) {}
+    public function __construct(private PlaceOrder $placeOrder, private RedeemVoucher $redeemVoucher, private MarkOrderPaid $markOrderPaid, private SeatPayment $seatPayment) {}
 
     /**
      * @param  array{name: string, price_gross: int}  $workshop  the date's row of WorkshopTypes::all()
@@ -102,14 +104,16 @@ class PlaceBooking
     private function hold(WorkshopDate $date, array $workshop, int $seats, array $data, array $voucherCodes = []): WorkshopBooking
     {
         $line = new WorkshopLine($date, $workshop, $seats);
-        $order = ($this->placeOrder)(collect([$line->key => $line]), [...$data, 'shipping_method' => ShippingMethods::EMAIL], 0, $voucherCodes);
+        // One moment for both: the order stops waiting for the money when the seats go back.
+        $dueAt = $this->seatPayment->dueAt($date, PaymentMethod::from($data['payment_method']));
+        $order = ($this->placeOrder)(collect([$line->key => $line]), [...$data, 'shipping_method' => ShippingMethods::EMAIL, 'payment_due_at' => $dueAt], 0, $voucherCodes);
 
         return WorkshopBooking::create([
             'workshop_date_id' => $date->id,
             'order_id' => $order->id,
             'seats' => $seats,
             'status' => BookingStatus::Held,
-            'expires_at' => now()->addMinutes(WorkshopBooking::HOLD_MINUTES),
+            'expires_at' => $dueAt ?? now()->addMinutes(WorkshopBooking::HOLD_MINUTES),
         ]);
     }
 }

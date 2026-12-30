@@ -32,13 +32,18 @@ class BookWorkshopRequest extends FormRequest
     public function rules(): array
     {
         $byVoucher = 'exclude_if:payment_method,'.PaymentMethod::Voucher->value;
+        $methods = BookingController::paymentMethods($this->route('date'));
 
         return [
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'email', 'max:255'],
             'phone' => ['required', 'string', 'regex:/^(\+?48)?[\s-]*(\d[\s-]*){9}$/'],
             'seats' => [$byVoucher, 'required', 'integer', 'min:1', 'max:'.BookingController::MAX_SEATS],
-            'payment_method' => ['required', Rule::in([...array_column(BookingController::paymentMethods(), 'value'), PaymentMethod::Voucher->value])],
+            'payment_method' => [
+                // A near date can have no way to send the money (MA-359); amount vouchers may still pay for all of it.
+                Rule::requiredIf(fn () => $methods !== [] || ! $this->paidByVouchers()),
+                Rule::in([...array_column($methods, 'value'), PaymentMethod::Voucher->value]),
+            ],
             // Normalized by Gifts\Support\VoucherCode; a printed code is 12 characters, typed ones may carry spaces.
             'voucher_code' => ['exclude_unless:payment_method,'.PaymentMethod::Voucher->value, 'required', 'string', 'max:30'],
             // Without BLIK Level 0 the code is typed on Przelewy24's page, not here.
@@ -58,6 +63,12 @@ class BookWorkshopRequest extends FormRequest
      */
     public function messages(): array
     {
+        $choosePayment = match (true) {
+            BookingController::paymentMethods($this->route('date')) === [] => 'Na ten termin wpłata już nie zdąży dojść — napisz do mnie, a zapiszę Cię sama',
+            ! PaymentMethod::online() && $this->filled('payment_method') => 'Tak już nie zapłacisz za ten termin — wybierz inny sposób',
+            default => 'Wybierz, jak płacisz',
+        };
+
         return [
             'name.required' => 'Wpisz imię i nazwisko',
             'name.max' => 'Imię i nazwisko zmieści się w 120 znakach',
@@ -70,8 +81,8 @@ class BookWorkshopRequest extends FormRequest
             'seats.integer' => 'Wybierz, ile miejsc rezerwujesz',
             'seats.min' => 'Wybierz co najmniej jedno miejsce',
             'seats.max' => 'Przez stronę zarezerwujesz do :max miejsc — przy większej grupie napisz do mnie',
-            'payment_method.required' => 'Wybierz, jak płacisz',
-            'payment_method.in' => 'Wybierz, jak płacisz',
+            'payment_method.required' => $choosePayment,
+            'payment_method.in' => $choosePayment,
             'blik_code.required' => 'Wpisz 6 cyfr kodu BLIK z aplikacji banku',
             'blik_code.digits' => 'Wpisz 6 cyfr kodu BLIK z aplikacji banku',
             'voucher_code.required' => 'Wpisz kod z vouchera, np. MA-7KQ2-9XHT',
