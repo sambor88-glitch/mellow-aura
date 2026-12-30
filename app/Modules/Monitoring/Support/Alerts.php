@@ -11,15 +11,18 @@ use Throwable;
 
 /**
  * Tells the person who looks after the shop that something broke. The same alert goes out at most once
- * an hour, so an error on every page view makes one mail, not hundreds. Sending never throws: an alert
- * about a mail provider that is down fails the same way, and then it only reaches the log.
+ * an hour, so an error on every page view makes one mail, not hundreds. An alert that is not about the shop
+ * itself can wait longer between mails. Sending never throws: an alert about a mail provider that is down
+ * fails the same way, and then it only reaches the log.
  */
 class Alerts
 {
-    public function send(string $key, string $subject, string $details): void
+    public function send(string $key, string $subject, string $details, ?int $repeatAfterMinutes = null): void
     {
+        $repeatAfterMinutes ??= (int) config('monitoring.repeat_after_minutes');
+
         try {
-            if (! Cache::add('monitoring:alert:'.sha1($key), true, now()->addMinutes((int) config('monitoring.repeat_after_minutes')))) {
+            if (! Cache::add('monitoring:alert:'.sha1($key), true, now()->addMinutes($repeatAfterMinutes))) {
                 return;
             }
 

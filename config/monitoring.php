@@ -25,4 +25,8 @@ return [
     // The same alert goes out at most once in this time, so a failure on every page view makes one mail.
     'repeat_after_minutes' => 60,
 
+    // A ping the outside check does not take is a problem of that service or of its address, not of the shop,
+    // so its alert goes out at most once a day (MA-358).
+    'heartbeat_repeat_after_minutes' => 24 * 60,
+
 ];

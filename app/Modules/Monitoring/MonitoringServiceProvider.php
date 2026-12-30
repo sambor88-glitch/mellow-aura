@@ -2,6 +2,7 @@
 
 namespace App\Modules\Monitoring;
 
+use App\Modules\Monitoring\Actions\PingHeartbeat;
 use App\Modules\Monitoring\Console\CheckQueueCommand;
 use App\Modules\Monitoring\Console\VerifyBackupCommand;
 use App\Modules\Monitoring\Listeners\ReportBackupProblem;
@@ -32,11 +33,10 @@ class MonitoringServiceProvider extends ModuleServiceProvider
     public function register(): void
     {
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
-            $heartbeatUrl = (string) config('monitoring.heartbeat_url');
-
             // The scheduler's sign of life and the watch over the queue worker. It keeps running during maintenance,
-            // so the worker never mistakes a maintenance break for a stopped scheduler.
-            $schedule->command(CheckQueueCommand::class)->everyMinute()->evenInMaintenanceMode()->pingOnSuccessIf($heartbeatUrl !== '', $heartbeatUrl);
+            // so the worker never mistakes a maintenance break for a stopped scheduler. After it, the ping to the
+            // outside check: our own, not pingOnSuccess, whose failure Laravel reports as an error every minute.
+            $schedule->command(CheckQueueCommand::class)->everyMinute()->evenInMaintenanceMode()->onSuccess(fn (PingHeartbeat $ping) => $ping());
 
             // A failed job keeps the mail's recipients and content, so it goes after 30 days, like the server logs.
             $schedule->command('queue:prune-failed', ['--hours' => 24 * 30])->daily();

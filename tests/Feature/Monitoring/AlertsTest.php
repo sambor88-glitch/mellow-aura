@@ -3,11 +3,15 @@
 namespace Tests\Feature\Monitoring;
 
 use App\Modules\Content\Mail\ContactMessageReceived;
+use App\Modules\Monitoring\Actions\PingHeartbeat;
 use App\Modules\Monitoring\Mail\Alert;
 use App\Modules\Monitoring\Models\Heartbeat;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Queue\Events\Looping;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use Tests\TestCase;
@@ -144,6 +148,77 @@ class AlertsTest extends TestCase
 
         event(new Looping('database', 'default'));
 
+        Mail::assertNothingOutgoing();
+    }
+
+    public function test_after_a_successful_check_the_scheduler_pings_the_outside_heartbeat(): void
+    {
+        config(['monitoring.heartbeat_url' => 'https://heartbeats.laravel.com/abc/ping']);
+        Http::fake();
+        $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'monitoring:check'));
+
+        $event->exitCode = 1;
+        $event->callAfterCallbacks(app());
+
+        Http::assertNothingSent();
+
+        $event->exitCode = 0;
+        $event->callAfterCallbacks(app());
+
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://heartbeats.laravel.com/abc/ping');
+    }
+
+    public function test_a_heartbeat_that_does_not_take_the_ping_raises_an_alert_once_a_day(): void
+    {
+        config(['monitoring.heartbeat_url' => 'https://heartbeats.laravel.com/abc/ping']);
+        Http::fake(['heartbeats.laravel.com/*' => Http::response('Not Found', 404)]);
+        Mail::fake();
+
+        foreach (range(1, 3) as $minute) {
+            app(PingHeartbeat::class)();
+        }
+
+        Mail::assertSent(Alert::class, 1);
+        Mail::assertSent(Alert::class, fn (Alert $mail) => $mail->summary === 'Heartbeat nie przyjmuje sygnału z harmonogramu'
+            && str_contains($mail->details, 'Usługa: heartbeats.laravel.com')
+            && str_contains($mail->details, 'Odpowiedź: 404 Not Found')
+            && ! str_contains($mail->details, '/abc/ping'));
+
+        $this->travel(61)->minutes();
+        app(PingHeartbeat::class)();
+
+        Mail::assertSent(Alert::class, 1);
+
+        $this->travel(1)->days();
+        app(PingHeartbeat::class)();
+
+        Mail::assertSent(Alert::class, 2);
+    }
+
+    public function test_a_heartbeat_out_of_reach_raises_the_same_alert(): void
+    {
+        config(['monitoring.heartbeat_url' => 'https://heartbeats.laravel.com/abc/ping']);
+        Http::fake(fn () => throw new ConnectionException('cURL error 28: Operation timed out'));
+        Mail::fake();
+
+        app(PingHeartbeat::class)();
+
+        Mail::assertSent(Alert::class, fn (Alert $mail) => str_contains($mail->details, 'Brak połączenia: cURL error 28: Operation timed out'));
+    }
+
+    public function test_a_heartbeat_that_takes_the_ping_raises_nothing_and_without_an_address_nothing_is_pinged(): void
+    {
+        Http::fake();
+        Mail::fake();
+
+        app(PingHeartbeat::class)();
+
+        Http::assertNothingSent();
+
+        config(['monitoring.heartbeat_url' => 'https://heartbeats.laravel.com/abc/ping']);
+        app(PingHeartbeat::class)();
+
+        Http::assertSentCount(1);
         Mail::assertNothingOutgoing();
     }
 
