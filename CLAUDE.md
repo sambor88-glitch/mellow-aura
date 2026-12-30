@@ -6,8 +6,8 @@ i szkielet aplikacji Laravel 13 (katalogi `app/`, `config/`, `public/` itd.). Se
 ## Język odpowiedzi
 
 Decyzja Macieja 27.10: **Claude zawsze pisze po polsku** — w każdej sesji, wątku i podsesji, także po
-powiadomieniach z GitHuba, harmonogramu i innych sesji. Dotyczy czatu, komentarzy i worklogów w Jirze, tytułów
-i opisów PR-ów, komentarzy na GitHubie, wiadomości commitów, raportów i wiadomości do innych sesji.
+powiadomieniach z GitLaba, harmonogramu i innych sesji. Dotyczy czatu, komentarzy i worklogów w Jirze, tytułów
+i opisów MR-ów, komentarzy na GitLabie, wiadomości commitów, raportów i wiadomości do innych sesji.
 Po angielsku zostaje tylko kod (sekcja „Język kodu”) i terminy techniczne z krótkim polskim wyjaśnieniem.
 Także krótkie komunikaty w trakcie pracy („Sprawdzam CI…”), podsumowania na koniec tury i odpowiedzi po
 przypomnieniach systemowych — 30.10 sesja MA-295 pisała je po angielsku mimo tej zasady (przypomnienie Macieja).
@@ -233,7 +233,12 @@ a jedna wypychała na gałąź cudzego PR-a. Zasady, żeby praca się nie dublow
   mówi koordynatorowi.
 
 ## Repozytorium
-- Publiczne: `sambor88-glitch/mellow-aura`, gałąź `main`, wypychanie przez SSH — szczegóły w „Gałęzie i środowiska”.
+- GitLab, prywatne: `sambor88-group/mellow-aura`, gałąź `main`, wypychanie przez SSH — szczegóły w „Gałęzie i środowiska”.
+  PR z GitHuba to na GitLabie MR (merge request); „PR” w tym pliku znaczy MR. Numery `(#214)` w starych commitach
+  prowadzą do PR-ów w dawnym repozytorium `sambor88-glitch/mellow-aura` na GitHubie.
+- CI: `.gitlab-ci.yml` (`tests`, `e2e`, `lighthouse` na każdym MR i na `main`, `panel-audit` ręcznie z pipeline'u).
+  Limit minut, własny runner i przebieg przenosin: `docs/migracja-gitlab.md`.
+- Sesje Claude w chmurze (claude.ai/code) nie wypchną zmian na GitLaba. Praca nad kodem idzie w sesjach na Macu.
 - Nigdy nie commituj `uploads/` (surowe zrzuty mogą zawierać dane klientek), `.env` ani kluczy — są w `.gitignore`.
 - Projekt w Claude Design czyta z tego repozytorium (`github.md`). Zmianę w `.dc.html` wypchnij, a przed pracą
   w Claude Design pobierz aktualną wersję z repo, żeby się nie rozjechały.

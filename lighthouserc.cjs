@@ -49,7 +49,8 @@ module.exports = {
             numberOfRuns: 3,
             settings: {
                 ...(preset === 'desktop' ? { preset: 'desktop' } : {}),
-                chromeFlags: '--headless=new --no-sandbox',
+                // In a CI container /dev/shm has 64 MB and the tab crashes without --disable-dev-shm-usage.
+                chromeFlags: '--headless=new --no-sandbox --disable-dev-shm-usage',
             },
         },
         assert: { assertMatrix: measured },
