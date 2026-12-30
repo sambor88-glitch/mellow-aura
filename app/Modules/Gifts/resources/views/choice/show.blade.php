@@ -79,7 +79,7 @@
                             @include('mug-configurator::partials.overlay')
                         </div>
                     </div>
-                    <textarea id="mug-text" name="text" x-ref="text" x-init="setText(@js(old('text', '')))" x-on:input="typed($event)" x-on:focus="startWriting()" x-on:blur="writing = false"
+                    <textarea id="mug-text" name="text" x-ref="text" x-init="setText($el.value)" x-on:input="typed($event)" x-on:focus="startWriting()" x-on:blur="writing = false"
                               data-enter="{{ $m('enter') }}" data-limit="{{ $m('limit', ['lines' => trans_choice('mug-configurator::mug.lines_choice', $maxLines), 'chars' => trans_choice('mug-configurator::mug.chars_choice', $maxChars)]) }}"
                               rows="{{ min(3, $maxLines) }}" autocomplete="off" spellcheck="false"
                               placeholder="{!! $m('placeholder') !!}"

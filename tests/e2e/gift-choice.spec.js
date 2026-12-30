@@ -98,10 +98,22 @@ test('a card bought in the configurator is chosen on by the person it is for', a
         await page.goto('/wybierz-kubek');
         await expectNoSideScroll(page);
         await page.locator('[name="code"]').fill(code.toLowerCase());
+
+        // A slow phone: she types before the page's script starts, and it must not wipe her text.
+        let startScripts;
+        const scriptsMayStart = new Promise((resolve) => (startScripts = resolve));
+        await page.route('**/build/assets/*.js', async (route) => {
+            await scriptsMayStart;
+            await route.continue();
+        });
         await page.getByRole('button', { name: 'Przejdź do wyboru napisu' }).click();
 
         await expect(page.getByRole('heading', { name: 'Ola, wymyśl swój napis' })).toBeVisible();
         await page.locator('#mug-text').fill('kawa najpierw');
+        startScripts();
+        await page.waitForLoadState('networkidle');
+        await expect(page.locator('#mug-text')).toHaveValue(/kawa najpierw/i);
+        await page.unroute('**/build/assets/*.js');
         await page.locator('label[title="Kobalt"]').click();
         await expect(page.locator('input[name="glaze"][value="cobalt"]')).toBeChecked();
         await page.locator('[name="name"]').fill('Ola Testowa');
